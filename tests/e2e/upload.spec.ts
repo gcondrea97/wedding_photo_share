@@ -8,7 +8,7 @@ test('a guest can prepare a batch and correct an oversized selection', async ({ 
     await route.fulfill({ response, json: { ...event, uploadLimits: { ...event.uploadLimits, photoBytes: 1_000 } } });
   });
   await page.goto('/w/browser-test-only');
-  await page.getByRole('link', { name: 'Încarcă fotografii și videoclipuri' }).click();
+  await page.getByRole('link', { name: 'Adaugă poze și clipuri' }).click();
   await expect(page.getByText('Numele și mesajul rămân private.', { exact: false })).toBeVisible();
 
   const picker = page.waitForEvent('filechooser');
@@ -42,7 +42,7 @@ test('a guest can prepare a batch and correct an oversized selection', async ({ 
 test('a guest submits a photo through the upload form', async ({ page }) => {
   const photo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aLuoAAAAASUVORK5CYII=', 'base64');
   await page.goto('/w/browser-test-only');
-  await page.getByRole('link', { name: 'Încarcă fotografii și videoclipuri' }).click();
+  await page.getByRole('link', { name: 'Adaugă poze și clipuri' }).click();
   const picker = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Alege fișiere' }).click();
   await (await picker).setFiles({ name: 'nuntă.png', mimeType: 'image/png', buffer: photo });

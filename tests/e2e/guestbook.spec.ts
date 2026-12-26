@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('a guest can leave an anonymous note and sees a Romanian confirmation', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/w/browser-test-only');
-  await page.getByRole('link', { name: 'Lasă-ne un mesaj' }).click();
+  await page.getByRole('link', { name: 'Lasă un mesaj' }).click();
   const message = page.getByRole('textbox', { name: 'Mesajul tău' });
   await message.fill('   ');
   await page.getByRole('button', { name: 'Trimite mesajul' }).click();

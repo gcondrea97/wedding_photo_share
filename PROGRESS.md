@@ -20,15 +20,19 @@
 - Task 09 added private standalone messages with optional names, shared note fields for media submissions, and a Romanian confirmation screen. Pausing media uploads still allows standalone messages.
 - Task 10 added the Romanian admin entry page, Google authorization code flow with PKCE and one-time state, verified email allowlisting, independent SQLite sessions, CSRF checks and logout. Google responses were simulated in tests.
 
+## Homepage redesign
+
+The guest homepage now shows a central invitation and up to 12 recent gallery previews. It uses the gallery viewer and the same 15-second polling interval while visible. On small screens or with fewer than four items, the invitation comes first and the album follows. No sample gallery items are included in the app.
+
 ## Latest test results
 
 - Lint, typecheck and production build passed.
 - All 16 unit and integration tests passed, including authorization, expiration, logout, state handling, secure cookies and guest privacy.
-- All 9 Chromium tests passed, including admin setup and simulated session logout.
+- All 11 Chromium tests passed, including live homepage updates, viewing media, gallery pause, and layout checks from 320 to 1440 pixels.
 
 ## Outstanding issues
 
-Live Google sign-in is unverified. Follow the administrator sign-in instructions in README.md with a configured OAuth client and real test accounts. The latest visual mockup is separate from the implemented guest homepage.
+Live Google sign-in is unverified. Follow the administrator sign-in instructions in README.md with a configured OAuth client and real test accounts. The couple portrait is illustrative. Replace public/wedding-garden.webp with the chosen portrait before launch.
 
 ## Required external configuration
 

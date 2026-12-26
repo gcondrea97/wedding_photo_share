@@ -1,0 +1,193 @@
+.site-header:has(+ main .album-home) { display: none; }
+.site-main:has(.album-home) { width: 100%; padding: 0; }
+
+.album-home {
+  --navy: #152e49;
+  --accent: #b47c28;
+  --serif: 'Instrument Serif', Georgia, serif;
+  --shadow: 0 12px 30px #20497520;
+  min-height: 100svh;
+  overflow: clip;
+  padding: 0 16px 54px;
+  background: #e2f1ff;
+  color: var(--navy);
+  font: 500 clamp(.8125rem, 3.6vw, 1rem)/1.4 'DM Sans Variable', sans-serif;
+}
+
+.album-nav, .album-nav a, .album-caption, .album-caption strong, .album-upload {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+}
+
+.album-nav {
+  max-width: 1340px;
+  margin: auto;
+  padding: 10px 4px;
+  gap: clamp(12px, 5vw, 42px);
+}
+
+.album-nav a { gap: 7px; }
+.album-nav svg { stroke-width: 1.65; }
+.album-nav a:hover, .album-caption:hover { text-decoration: underline; }
+.monogram { margin-right: auto; font: 400 2.1rem/1 var(--serif); }
+.monogram em { margin: 0 -.16em; font-size: .68em; color: var(--accent); }
+
+.album-stage {
+  position: relative;
+  max-width: 1440px;
+  margin: auto;
+  text-align: center;
+  padding-top: 74px;
+}
+
+.invitation {
+  --portrait: min(49vw, 198px);
+  position: relative;
+  z-index: 1;
+  max-width: 460px;
+  margin: auto;
+  padding: 0 clamp(16px, 6vw, 32px) 42px;
+  border-radius: 38px;
+  background: white;
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+  display: flow-root;
+}
+
+.portrait {
+  position: relative;
+  width: var(--portrait);
+  margin: calc(var(--portrait) / -3) auto 20px;
+}
+
+.portrait img {
+  border-radius: 999px;
+  border: 6px solid white;
+  box-shadow: var(--shadow);
+}
+
+.portrait svg {
+  position: absolute;
+  width: 25%;
+  right: -9%;
+  bottom: 4%;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+.invitation h1 {
+  margin: 18px 0 24px;
+  font: 400 clamp(3.35rem, 17vw, 4.8rem)/.93 var(--serif);
+}
+
+.invitation h1 span { display: block; }
+.invitation h1 em { font-size: .86em; color: var(--accent); }
+.invitation p { font-size: clamp(.85rem, 3.9vw, 1.1rem); white-space: pre-line; }
+
+.album-upload {
+  width: min(100%, 394px);
+  margin: 24px auto 0;
+  padding: 9px;
+  gap: clamp(10px, 5vw, 32px);
+  border-radius: 50px;
+  background: #b9ddff;
+  font-size: clamp(.92rem, 4.35vw, 1.25rem);
+  font-weight: 700;
+}
+
+.album-upload svg {
+  flex: none;
+  width: 45px;
+  height: 45px;
+  padding: 10px;
+  border-radius: 50%;
+  color: white;
+  background: var(--navy);
+}
+
+.album-upload:hover { background: #9cceff; }
+.album-caption {
+  max-width: 660px;
+  margin: 30px auto 18px;
+  padding: 0 10px;
+  gap: 10px;
+}
+.album-caption span { margin-right: auto; font: 400 2.1rem/1 var(--serif); }
+.album-caption strong { font-weight: 500; gap: 9px; }
+.album-caption strong::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  background: #28836b;
+  border-radius: 50%;
+}
+
+.prints {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(12px, 4vw, 30px);
+  margin: auto;
+  max-width: 660px;
+  padding: 0 4px;
+}
+
+.prints .gallery-tile {
+  transform: rotate(-4deg);
+  box-shadow: var(--shadow);
+  border: 5px solid white;
+  border-radius: 5px;
+}
+.prints li:nth-child(4n+2) button, .prints li:nth-child(4n+3) button { transform: rotate(4deg); }
+.prints li:nth-child(4n+2) button { aspect-ratio: .88; }
+.prints li:nth-child(4n+3) button { margin-top: -10%; }
+.prints li:only-child { grid-column: 1 / -1; width: 60%; justify-self: center; }
+
+@media (min-width: 960px) {
+  .album-nav { padding: 22px 24px; }
+  .monogram { font-size: 2.65rem; }
+  .album-stage { padding-top: clamp(106px, 13vh, 156px); }
+  .invitation {
+    --portrait: clamp(206px, 18vw, 248px);
+    max-width: min(42vw, 550px);
+    padding: 0 28px 56px;
+    border-radius: 56px;
+  }
+  .invitation h1 { font-size: clamp(4.5rem, 6.4vw, 5.75rem); margin: 24px 0 32px; }
+  .invitation p { font-size: 1.18rem; }
+  .portrait { margin-bottom: 28px; }
+  .album-upload { margin-top: 28px; }
+  .album-upload svg { width: 56px; height: 56px; padding: 14px; }
+  .album-caption { justify-content: center; margin: 52px auto 0; }
+  .album-caption span { margin-right: 10px; }
+  .prints { grid-template-columns: repeat(3, 1fr); margin-top: 50px; max-width: 1160px; }
+  .prints li:nth-child(4n+3) button { margin-top: 0; }
+  .prints li:nth-child(4n+2) button { aspect-ratio: 1; }
+  .spread .prints li:nth-child(-n+6) {
+    position: absolute;
+    top: 30px;
+    left: 2%;
+    width: 24%;
+  }
+  .spread .prints li:nth-child(-n+6) button {
+    aspect-ratio: 1.35;
+    transform: rotate(-6deg);
+  }
+  .spread .prints li:nth-child(even):nth-child(-n+6) { left: auto; right: 2%; }
+  .spread .prints li:nth-child(3), .spread .prints li:nth-child(4) { width: 21%; }
+  .spread .prints li:nth-child(3) { left: 6%; }
+  .spread .prints li:nth-child(4) { right: 6%; }
+  .spread .prints li:nth-child(2) button, .spread .prints li:nth-child(3) button,
+  .spread .prints li:nth-child(6) button { transform: rotate(6deg); }
+  .spread .prints li:nth-child(3), .spread .prints li:nth-child(4) { top: clamp(242px, 21vw, 304px); }
+  .spread .prints li:nth-child(5), .spread .prints li:nth-child(6) { top: clamp(450px, 39vw, 560px); }
+  .spread .prints li:nth-child(3) button, .spread .prints li:nth-child(4) button { aspect-ratio: 1.18; }
+  .spread .prints:has(li:nth-child(7)) { margin-top: 140px; }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .prints button { transition: scale .2s; }
+  .prints button:hover { scale: 1.04; }
+}

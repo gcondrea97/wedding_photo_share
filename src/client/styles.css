@@ -53,36 +53,12 @@ body {
   padding-block: clamp(24px, 5vw, 72px);
 }
 
-.hero {
-  display: grid;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--blue-wash);
-}
-
-.hero-copy {
-  align-self: center;
-  padding: clamp(24px, 5vw, 72px);
-  overflow-wrap: anywhere;
-}
-
-.hero-copy time {
-  display: block;
-  margin-bottom: 16px;
-  color: var(--gold);
-  font-size: .875rem;
-  font-weight: 600;
-}
-
-.hero h1,
 .status-panel h1 {
   margin: 0;
   font: 500 clamp(2.8rem, 6vw, 5.3rem)/.98 var(--heading);
   letter-spacing: -.025em;
 }
 
-.hero-copy p,
 .status-panel p {
   margin-top: 20px;
   color: var(--muted);
@@ -90,19 +66,6 @@ body {
   white-space: pre-line;
 }
 
-.hero-image {
-  min-height: 220px;
-  background: var(--baby-blue) url("/wedding-garden.webp") center 48% / cover no-repeat;
-}
-
-.guest-actions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 14px;
-  margin-top: 18px;
-}
-
-.action-link,
 .button {
   display: inline-flex;
   align-items: center;
@@ -117,26 +80,6 @@ body {
   line-height: 1.4;
 }
 
-.action-link {
-  min-height: 76px;
-}
-
-.action-link span {
-  flex: 1;
-}
-
-.action-link svg {
-  color: var(--gold);
-  flex: none;
-}
-
-.action-link-primary {
-  background: var(--baby-blue);
-  border-color: var(--baby-blue);
-  color: var(--ink);
-}
-
-.action-link:hover,
 .button:hover {
   border-color: var(--gold);
 }
@@ -168,13 +111,6 @@ body {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--paper);
-}
-
-@media (min-width: 720px) {
-  .hero {
-    min-height: 410px;
-    grid-template-columns: 1fr 1.12fr;
-  }
 }
 
 .upload-page {

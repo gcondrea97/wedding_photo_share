@@ -1,6 +1,8 @@
 {
   "dependencies": {
+    "@fontsource-variable/dm-sans": "6.0.0",
     "@fontsource/cormorant-garamond": "6.0.0",
+    "@fontsource/instrument-serif": "6.0.0",
     "@fontsource/inter": "6.0.0",
     "@tus/file-store": "2.1.4",
     "@tus/server": "2.4.9",
