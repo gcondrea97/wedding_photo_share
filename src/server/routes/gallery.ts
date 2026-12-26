@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { Router } from 'express';
-import type { Request, RequestHandler } from 'express';
+import type { Request, RequestHandler, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import type { GalleryPageData } from '../../shared/gallery.ts';
 import type { MediaKind } from '../../shared/media.ts';
@@ -15,7 +15,6 @@ type PreviewRow = { kind: MediaKind; preview_path: string; thumbnail_path: strin
 
 export function createGalleryRoutes(database: DatabaseSync, config: AppConfig, requireGuest: RequestHandler) {
   const router = Router();
-  const directory = resolve(config.DATA_DIRECTORY, 'previews');
   const firstPage = database.prepare(`
     SELECT id, kind, created_at FROM media WHERE ${visible}
     ORDER BY created_at DESC, id DESC LIMIT ?
@@ -24,10 +23,6 @@ export function createGalleryRoutes(database: DatabaseSync, config: AppConfig, r
     SELECT id, kind, created_at FROM media WHERE ${visible} AND (created_at, id) < (?, ?)
     ORDER BY created_at DESC, id DESC LIMIT ?
   `);
-  const visiblePreview = database.prepare(`
-    SELECT kind, preview_path, thumbnail_path FROM media WHERE id = ? AND ${visible}
-  `);
-
   const requireGallery: RequestHandler = (_request, response, next) => {
     if (!response.locals.galleryEnabled) {
       response.status(403).json({ error: 'gallery_paused' });
@@ -69,28 +64,37 @@ export function createGalleryRoutes(database: DatabaseSync, config: AppConfig, r
   });
 
   router.get('/api/media/:id/:variant', requireGuest, requireGallery,
-    (request: Request<{ id: string; variant: string }>, response, next) => {
-      const { id, variant } = request.params;
-      if (!z.uuid().safeParse(id).success || (variant !== 'preview' && variant !== 'thumbnail')) {
-        response.status(404).end();
-        return;
-      }
-      const media = visiblePreview.get(id) as PreviewRow | undefined;
-      const thumbnail = variant === 'thumbnail';
-      const video = !thumbnail && media?.kind === 'video';
-      const filename = thumbnail ? `${id}-thumb.webp` : `${id}.${video ? 'mp4' : 'webp'}`;
-      if (!media || filename !== (thumbnail ? media.thumbnail_path : media.preview_path)) {
-        response.status(404).end();
-        return;
-      }
-      response.set('X-Content-Type-Options', 'nosniff');
-      response.sendFile(filename, { root: directory, cacheControl: false, lastModified: false }, (error) => {
-        if (!error) return;
-        if (response.headersSent) next(error);
-        else if ('status' in error && error.status === 404) response.status(404).end();
-        else next(error);
-      });
-    });
+    servePreview(database, config));
 
   return router;
+}
+
+export function servePreview(database: DatabaseSync, config: AppConfig, admin = false) {
+  const directory = resolve(config.DATA_DIRECTORY, 'previews');
+  const visiblePreview = database.prepare(`
+    SELECT kind, preview_path, thumbnail_path FROM media WHERE id = ? AND ${admin ? "processing_status='ready'" : visible}
+  `);
+
+  return (request: Request<{ id: string; variant: string }>, response: Response, next: NextFunction) => {
+    const { id, variant } = request.params;
+    if (!z.uuid().safeParse(id).success || (variant !== 'preview' && variant !== 'thumbnail')) {
+      response.status(404).end();
+      return;
+    }
+    const media = visiblePreview.get(id) as PreviewRow | undefined;
+    const thumbnail = variant === 'thumbnail';
+    const video = !thumbnail && media?.kind === 'video';
+    const filename = thumbnail ? `${id}-thumb.webp` : `${id}.${video ? 'mp4' : 'webp'}`;
+    if (!media || filename !== (thumbnail ? media.thumbnail_path : media.preview_path)) {
+      response.status(404).end();
+      return;
+    }
+    response.set('X-Content-Type-Options', 'nosniff');
+    response.sendFile(filename, { root: directory, cacheControl: false, lastModified: false }, (error) => {
+      if (!error) return;
+      if (response.headersSent) next(error);
+      else if ('status' in error && error.status === 404) response.status(404).end();
+      else next(error);
+    });
+  };
 }

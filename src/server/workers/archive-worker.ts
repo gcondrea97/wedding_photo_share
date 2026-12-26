@@ -1,3 +1,4 @@
+import { queueSheet } from './sheet-worker.ts';
 import { randomUUID } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -45,6 +46,8 @@ export async function archiveNext(db: DatabaseSync, storage: Archive, now = Date
     try {
       db.prepare("UPDATE media SET archive_status='archived' WHERE id=?").run(job.media_id);
       db.prepare("UPDATE jobs SET status='completed', last_error=NULL WHERE id=?").run(job.id);
+      const row = db.prepare('SELECT submission_id FROM media WHERE id=?').get(job.media_id);
+      if (row) queueSheet(db, String(row.submission_id));
       db.exec('COMMIT');
     } catch (error) {
       db.exec('ROLLBACK');

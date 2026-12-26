@@ -2,9 +2,9 @@
 
 ## Current status
 
-- Current phase is 4.
-- Completed 10 of 18 tasks. Milestone A is complete.
-- Task 11 is implemented locally and awaits real Drive verification.
+- Phases 4 and 5 are implemented locally. External acceptance checks are pending.
+- Completed 11 of 18 tasks. Milestone A is complete.
+- Tasks 11, 12 and 14 await the live checks below.
 - Deployment is pending.
 
 ## Completed tasks
@@ -20,9 +20,16 @@
 - Task 09 added private standalone messages with optional names, shared note fields for media submissions, and a Romanian confirmation screen. Pausing media uploads still allows standalone messages.
 - Task 10 added the Romanian admin entry page, Google authorization code flow with PKCE and one-time state, verified email allowlisting, independent SQLite sessions, CSRF checks and logout. Google responses were simulated in tests.
 
+- Task 13 added the protected Romanian dashboard, event controls, Drive storage and job summaries, paginated private messages, and media moderation. Hidden files stay available to administrators.
+
 ## Task 11 in progress
 
 The first administrator can grant offline Drive access in a separate consent flow. The archive worker uses persisted Drive IDs, private folders, encrypted refresh credentials, independent retries, size and checksum checks, and cleanup gated on successful preview processing. Local mode keeps original files.
+
+## Tasks 12 and 14 in progress
+
+- The Sheets worker syncs one literal-text row per submission and fills in original links after Drive verification. Fake Google clients exercise creation, retries, privacy and deduplication.
+- The admin QR panel supports PNG, SVG and an A5 print layout. Both image formats were decoded in tests. Chromium produced a single A5 test page. Print the permanent production sign and scan it on iPhone and Android before closing Task 14.
 
 ## Homepage redesign
 
@@ -31,12 +38,12 @@ The guest homepage now shows a central invitation and up to 12 recent gallery pr
 ## Latest test results
 
 - Lint, typecheck and production build passed.
-- All 22 unit and integration tests passed, including simulated Drive consent, lost response recovery, metadata mismatches, private folder checks and cleanup.
-- All 11 Chromium tests passed, including live homepage updates, viewing media, gallery pause, and layout checks from 320 to 1440 pixels.
+- All 25 unit and integration tests passed, including simulated Drive consent, lost response recovery, metadata mismatches, private folder checks and cleanup.
+- All 12 Chromium tests passed, including live homepage updates, viewing media, gallery pause, and layout checks from 320 to 1440 pixels.
 
 ## Outstanding issues
 
-Live Google sign-in and Drive transfers are unverified. The environment lacks app OAuth credentials and owner consent. Follow the administrator sign-in instructions in README.md with a configured OAuth client and real test accounts. The couple portrait is illustrative. Replace public/wedding-garden.webp with the chosen portrait before launch.
+Live Google sign-in, Drive quota, archival and Sheets synchronization are unverified. The environment lacks app OAuth credentials and owner consent. Follow the administrator sign-in instructions in README.md with a configured OAuth client and real test accounts. The couple portrait is illustrative. Replace public/wedding-garden.webp with the chosen portrait before launch.
 
 ## Required external configuration
 
@@ -46,4 +53,4 @@ Live Google sign-in and Drive transfers are unverified. The environment lacks ap
 
 ## Next implementation step
 
-After Google consent, run `npm run verify:drive` and the Task 11 live acceptance check in README.md before checking it off in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Task 12 will add Google Sheets guestbook export.
+After Google consent, run `npm run verify:drive` and the Task 11 live acceptance check in README.md before checking it off in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Verify the Sheets export and physical QR sign using README.md. Task 15 covers security and recovery.

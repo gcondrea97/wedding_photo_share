@@ -1,3 +1,4 @@
+import { queueSheet } from '../workers/sheet-worker.ts';
 import { queueArchive } from '../workers/archive-worker.ts';
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
@@ -151,6 +152,7 @@ export function createUploadRoutes(
         INSERT INTO submissions (id, guest_name, message, created_at, guest_session_id, request_hash)
         VALUES (?, ?, ?, ?, ?, ?)
       `).run(input.id, input.guestName || null, input.message || null, now.toISOString(), owner, signature);
+      if (config.STORAGE_PROVIDER === 'google') queueSheet(database, input.id);
       const insert = database.prepare(`
         INSERT INTO upload_sessions
           (id, submission_id, guest_session_id, expected_size_bytes, expires_at, original_name, kind)

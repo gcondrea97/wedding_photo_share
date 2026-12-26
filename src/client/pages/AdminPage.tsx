@@ -1,3 +1,4 @@
+import { Dashboard } from './Dashboard.tsx';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
@@ -56,7 +57,7 @@ export function AdminPage() {
   }
 
   return (
-    <section className="status-panel" aria-live="polite">
+    <section className={status === 'active' ? 'admin-page' : 'status-panel'}>
       <h1>Administrare</h1>
       {status === 'loading' && <p>Verificăm accesul…</p>}
       {status === 'setup' && <p>Autentificarea cu Google nu este încă configurată.</p>}
@@ -71,7 +72,11 @@ export function AdminPage() {
         <a className="button" href="/api/auth/google">Continuă cu Google</a>
       </>}
       {status === 'active' && <>
-        <p className="break-all">Cont conectat<br />{email}</p>
+        <div className="account">
+          <span>{email}</span>
+          <button className="button" onClick={logout}>Deconectare</button>
+        </div>
+        <Dashboard />
         {driveConnected !== undefined && <div>
           <p>{driveConnected ? 'Accesul la Google Drive a fost autorizat.'
             : 'Conectează Google Drive pentru a salva fotografiile și clipurile originale într-un dosar privat.'}</p>
@@ -81,7 +86,6 @@ export function AdminPage() {
           </button>
         </div>}
         {logoutFailed && <p>Deconectarea nu a reușit. Încearcă din nou.</p>}
-        <button className="button" onClick={logout}>Deconectare</button>
       </>}
     </section>
   );

@@ -1,3 +1,4 @@
+import { startSheetWorker } from './workers/sheet-worker.ts';
 import { startArchiveWorker } from './workers/archive-worker.ts';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.ts';
@@ -11,6 +12,7 @@ const clientDirectory = process.argv.includes('--serve-client')
   : undefined;
 const database = openDatabase(config.DATA_DIRECTORY);
 
+const stopSheets = startSheetWorker(database, config);
 const stopArchive = startArchiveWorker(database, config);
 let stopWorker: (() => Promise<void>) | undefined;
 const server = createApp({ database, config, clientDirectory }).listen(config.PORT, '0.0.0.0', () => {
@@ -19,7 +21,7 @@ const server = createApp({ database, config, clientDirectory }).listen(config.PO
 });
 
 function stopServer() {
-  const stopped = Promise.all([stopWorker?.(), stopArchive?.()]);
+  const stopped = Promise.all([stopWorker?.(), stopArchive?.(), stopSheets?.()]);
   server.close(() => {
     void Promise.resolve(stopped).finally(() => database.close());
   });

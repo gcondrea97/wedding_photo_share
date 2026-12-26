@@ -240,7 +240,9 @@ After validating the invitation, establish a secure guest session and redirect t
 | GET | `/api/admin/session` | Read authenticated administrator email |
 | POST | `/api/admin/drive/connect` | Start owner-only offline Drive consent |
 | POST | `/api/auth/logout` | End administrator session |
-| GET | `/api/admin/stats` | Upload and storage statistics |
+| GET | `/api/admin/stats` | Counts, job state and event settings |
+| GET | `/api/admin/storage` | Remaining Drive quota when connected |
+| GET | `/api/admin/media/:id/:variant` | Protected preview or thumbnail, including hidden media |
 | GET | `/api/admin/media` | List all media |
 | GET | `/api/admin/messages` | Read private submissions |
 | PATCH | `/api/admin/media/:id` | Hide or restore media |
@@ -434,7 +436,7 @@ Complete the tasks in numerical order.
 
   **Done when** real test files appear in the intended private Drive folder with original quality preserved, including after a simulated connection failure.
 
-- [ ] **Task 12 — Google Sheets guestbook**
+- [ ] **Task 12 — Google Sheets guestbook** (implemented, live verification pending)
 
   - Create a private Google spreadsheet in the wedding folder.
   - Add a row for each submission.
@@ -447,7 +449,7 @@ Complete the tasks in numerical order.
 
 ### Phase 5 — Couple's dashboard
 
-- [ ] **Task 13 — Dashboard and moderation**
+- [x] **Task 13 — Dashboard and moderation** (local tests with simulated Google services)
 
   - Display total photographs, videos and guestbook submissions.
   - Show remaining Google Drive space and pending or failed background jobs.
@@ -457,7 +459,7 @@ Complete the tasks in numerical order.
 
   **Done when** administrators can manage the event and hidden previews immediately become inaccessible through guest endpoints.
 
-- [ ] **Task 14 — QR code and printable sign**
+- [ ] **Task 14 — QR code and printable sign** (implemented, printed device check pending)
 
   - Generate QR codes using the permanent production invitation URL.
   - Support PNG and SVG downloads.

@@ -1,3 +1,6 @@
+import sharp from 'sharp';
+import { createRequire } from 'node:module';
+import { writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { driveScope, readToken } from '../../src/server/storage/credentials.ts';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -147,4 +150,59 @@ test('Drive consent requires the owner, CSRF header, verified email and offline 
   expect(readToken(config, encrypted)).toBe(secret);
   encrypted[13] ^= 1;
   expect(() => readToken(config, encrypted)).toThrow();
+});
+
+test('dashboard guards private notes, pauses access and hides both guest variants immediately', async () => {
+  using ctx = setup();
+  const { config, database, app, agent } = ctx;
+  config.WEDDING_DATE = '2099-06-05';
+  const guest = request.agent(app);
+  await guest.get('/w/test').expect(302);
+  for (const resource of ['stats', 'media', 'messages', 'qr', 'storage']) {
+    await guest.get('/api/admin/' + resource).expect(401);
+  }
+  await agent.get(await ctx.start()).expect('Location', '/admin');
+  const id = crypto.randomUUID();
+  database.prepare("INSERT INTO submissions(id, guest_name, message, created_at) VALUES (?, 'Ana','Privat',?)")
+    .run(id, new Date().toISOString());
+  database.prepare(`INSERT INTO media(id,submission_id,original_name,kind,size_bytes,processing_status,created_at,
+    thumbnail_path,preview_path) VALUES (?,?,'demo.png','photo',10,'ready',?,?,?)`)
+    .run(id, id, new Date().toISOString(), id + '-thumb.webp', id + '.webp');
+  for (const suffix of ['-thumb.webp', '.webp']) writeFileSync(join(config.DATA_DIRECTORY, 'previews', id + suffix), 'image');
+  const stats = await agent.get('/api/admin/stats').expect(200);
+  expect(stats.body).toMatchObject({ photos: 1, videos: 0, messages: 1 });
+  expect((await agent.get('/api/admin/messages')).body.items[0]).toMatchObject({ name: 'Ana', message: 'Privat' });
+  const patch = (path: string) => agent.patch('/api/admin/' + path).set('Origin', origin).set('X-Admin-Request', '1');
+  await agent.patch('/api/admin/settings').send({ uploadsEnabled: false }).expect(403);
+  await patch('settings').send({ uploadsEnabled: 'yes' }).expect(400);
+  const path = 'media/' + id;
+  await guest.get('/api/' + path + '/preview').expect(200);
+  await patch(path).send({ hidden: true }).expect(204);
+  await guest.get('/api/gallery').expect(200, { items: [], nextCursor: null });
+  for (const variant of ['/preview', '/thumbnail']) {
+    await guest.get('/api/' + path + variant).expect(404);
+    await agent.get('/api/admin/' + path + variant).expect(200);
+  }
+  expect((await agent.get('/api/admin/media')).body.items[0].hidden).toBe(1);
+  await patch(path).send({ hidden: false }).expect(204);
+  await guest.get('/api/' + path + '/preview').expect(200);
+  await patch('settings').send({ galleryEnabled: false, uploadsEnabled: false }).expect(204);
+  await guest.get('/api/' + path + '/thumbnail').expect(403);
+  expect((await guest.get('/api/event')).body.uploadsEnabled).toBe(false);
+  await agent.get('/api/admin/storage').expect(200, { status: 'local' });
+});
+
+test('both QR formats decode to the configured invitation, independent of request host', async () => {
+  using ctx = setup();
+  await ctx.agent.get(await ctx.start()).expect('Location', '/admin');
+  for (const format of ['png', 'svg']) {
+    const qr = await ctx.agent.get('/api/admin/qr?format=' + format).set('Host', 'unrelated.example')
+      .expect(200).expect('Cache-Control', 'no-store');
+    const { data, info } = await sharp(Buffer.isBuffer(qr.body) ? qr.body : Buffer.from(qr.text))
+      .resize(600, 600, { kernel: 'nearest' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const jsQR: typeof import('jsqr').default = createRequire(import.meta.url)('jsqr');
+    expect(jsQR(new Uint8ClampedArray(data), info.width, info.height)?.data).toBe(origin + '/w/test');
+  }
+  ctx.config.EVENT_TOKEN = undefined;
+  await ctx.agent.get('/api/admin/qr').expect(409);
 });

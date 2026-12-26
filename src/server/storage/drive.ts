@@ -12,10 +12,14 @@ const fields = 'id,parents,trashed,ownedByMe,shared,mimeType,size,md5Checksum,sh
 type File = drive_v3.Schema$File;
 type Original = { id: string; kind: 'photo' | 'video'; size_bytes: number; drive_file_id: string | null };
 
-export function driveClient(config: AppConfig, refreshToken: string) {
+export function googleAuth(config: AppConfig, refreshToken: string) {
   const auth = new OAuth2Client({ clientId: config.GOOGLE_CLIENT_ID, clientSecret: config.GOOGLE_CLIENT_SECRET });
   auth.setCredentials({ refresh_token: refreshToken });
-  return drive({ version: 'v3', auth, retry: false });
+  return auth;
+}
+
+export function driveClient(config: AppConfig, refreshToken: string) {
+  return drive({ version: 'v3', auth: googleAuth(config, refreshToken), retry: false });
 }
 
 export function createDriveStorage(db: DatabaseSync, config: AppConfig, client: drive_v3.Drive, signal: AbortSignal) {

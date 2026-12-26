@@ -1,3 +1,4 @@
+import { dashboardRoutes } from './dashboard.ts';
 import { driveScope, storeToken } from '../storage/credentials.ts';
 import { createHash, randomBytes } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
@@ -118,7 +119,7 @@ export function createAdminRoutes(database: DatabaseSync, config: AppConfig, clo
     next();
   };
 
-  router.use('/api/admin', requireAdmin);
+  router.use('/api/admin', requireAdmin, dashboardRoutes(database, config, clock));
   router.get('/api/admin/session', (_request, response) => {
     const { email } = response.locals.admin;
     const owner = config.STORAGE_PROVIDER === 'google' && email === config.ADMIN_EMAILS[0];

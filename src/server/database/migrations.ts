@@ -137,4 +137,14 @@ export const migrations = [
       ALTER TABLE media ADD COLUMN original_removed INTEGER NOT NULL DEFAULT 0;
     `,
   },
+  {
+    version: 8,
+    sql: `
+      CREATE UNIQUE INDEX jobs_one_sheet_row ON jobs(submission_id) WHERE kind='sheet';
+      CREATE TABLE guestbook_sheet (
+        id INTEGER PRIMARY KEY CHECK(id=1),
+        spreadsheet_id TEXT NOT NULL
+      ) STRICT;
+    `,
+  },
 ] as const;

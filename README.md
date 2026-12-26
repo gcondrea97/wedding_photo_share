@@ -33,7 +33,7 @@ See [PROGRESS.md](PROGRESS.md) for the current implementation status.
 
 ## Administrator sign-in
 
-Open `/admin` directly. Guest invitations and event closing dates do not control administrator access. The page shows configuration guidance when sign-in is unavailable. The dashboard tools are planned for Task 13.
+Open `/admin` directly. Guest invitations and event closing dates do not control administrator access. The page shows configuration guidance when sign-in is unavailable.
 
 1. Create a Google OAuth web client. For local Vite development, register `http://localhost:5173/api/auth/google/callback` as an authorized redirect URI. Add your accounts as test users if the consent screen is in testing.
 2. In your private environment set `APP_URL` to the browser origin, `GOOGLE_REDIRECT_URI` to that origin followed by `/api/auth/google/callback`, and set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and comma-separated `ADMIN_EMAILS`. Production requires HTTPS. Restart the server.
@@ -43,7 +43,7 @@ Login only requests OpenID and email. Only the separate Drive consent flow store
 
 ## Private Drive archive
 
-1. Complete administrator sign-in setup above, enable Google Drive API for the same project and add the `https://www.googleapis.com/auth/drive.file` scope to the consent configuration. Only the **first** address in `ADMIN_EMAILS` can authorize the archive. Keep that owner stable.
+1. Complete administrator sign-in setup above, enable Google Drive API and Google Sheets API for the same project and add the `https://www.googleapis.com/auth/drive.file` scope to the consent configuration. Only the **first** address in `ADMIN_EMAILS` can authorize the archive. Keep that owner stable.
 2. Generate a secret with `openssl rand -base64 32`. Put the result in `TOKEN_ENCRYPTION_KEY` in your private environment. Back it up separately from SQLite. The key protects the offline refresh token using AES-256-GCM. Changing the key requires reauthorization.
 3. Set `STORAGE_PROVIDER=google`. Use a separate, empty `DATA_DIRECTORY` for rehearsal. Switching an existing directory to Google queues its pending originals, including local test uploads.
 4. Leave `GOOGLE_DRIVE_FOLDER_ID` blank to create a private **Wedding Memories** folder in the owner's My Drive. Alternatively supply the ID of an existing private folder owned by this account and already authorized for this OAuth app. A folder ID alone does not grant access under `drive.file`. The app remembers the destination in SQLite and refuses a different destination or a shared folder.
@@ -61,3 +61,19 @@ Archive jobs are durable and retry with exponential delays from five seconds up 
 SELECT status, attempts, next_attempt_at, last_error FROM jobs
 WHERE kind = 'archive' AND status <> 'completed';
 ```
+
+## Private guestbook spreadsheet
+
+With Google storage enabled, the server queues existing and new submissions. After the owner grants Drive access and the wedding folder is ready, the first sync creates a private **Guestbook** spreadsheet in that folder. It uses the same restricted Drive permission. Leave `GOOGLE_SHEET_ID` blank for automatic creation. To supply an existing spreadsheet, use an app-authorized, private spreadsheet in the same folder with an empty first tab. Reserve that tab for the worker and keep the first column of submission IDs intact.
+
+Each row contains the submission ID, UTC timestamp, optional name, message and private Drive links. Only verified archives are linked. The worker writes with `RAW` and looks up the submission ID before each retry. It updates the same row as new files finish archiving. Single-server operation is required.
+
+For live verification, submit a message starting with an equals sign and another with two files. Confirm the first displays as literal text. Check the second row gains two links accessible only to the owner. Interrupt connectivity and restore it, then confirm each ID appears once.
+
+## Dashboard and printed invitations
+
+In `/admin`, **Eveniment** shows counts, background work and storage. Use the refresh button to reload the totals. Pausing uploads leaves standalone messages available. Pausing the gallery blocks guest access to previews. **Fișiere** lets administrators hide and restore items while preserving their originals. **Mesaje** is private.
+
+Set `APP_URL` to the permanent HTTPS origin and configure `EVENT_TOKEN`, `COUPLE_NAMES` and `WEDDING_DATE` before printing. **Cod QR** offers PNG, SVG and an A5 portrait sign. Development signs are marked as test copies. Keep the token and URL stable once printed. Anyone with the invitation link can enter the guest area during the event window.
+
+Print at actual size with browser headers and footers disabled. Scan the printed copy with iPhone and Android cameras, verify the wedding details, upload a disposable photo and check the gallery on a second device. Repeat after any production URL or token change.
