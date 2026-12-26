@@ -11,7 +11,7 @@ export default defineConfig({
   },
   webServer: {
     command: 'npm start',
-    env: { PORT: String(port), NODE_ENV: 'test', EVENT_TOKEN: 'browser-test-only', WEDDING_DATE: '2099-01-01' },
+    env: { ADMIN_EMAILS: '', GOOGLE_REDIRECT_URI: '', PORT: String(port), NODE_ENV: 'test', EVENT_TOKEN: 'browser-test-only', WEDDING_DATE: '2099-01-01' },
     url: `${baseURL}/api/health`,
   },
 });

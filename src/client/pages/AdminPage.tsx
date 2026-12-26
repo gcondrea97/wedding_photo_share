@@ -1,0 +1,63 @@
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+
+export function AdminPage() {
+  const [params] = useSearchParams();
+  const [status, setStatus] = useState<'loading' | 'setup' | 'login' | 'active' | 'error'>('loading');
+  const [email, setEmail] = useState('');
+  const [logoutFailed, setLogoutFailed] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function checkSession() {
+      try {
+        const response = await fetch('/api/admin/session', { signal: controller.signal });
+        const data = await response.json();
+        if (controller.signal.aborted) return;
+        if (response.status === 401) setStatus(data.configured ? 'login' : 'setup');
+        else if (response.ok && data.email) {
+          setEmail(data.email);
+          setStatus('active');
+        } else setStatus('error');
+      } catch {
+        if (!controller.signal.aborted) setStatus('error');
+      }
+    }
+    void checkSession();
+    return () => controller.abort();
+  }, []);
+
+  async function logout() {
+    try {
+      const response = await fetch('/api/auth/logout', { method: 'POST', headers: { 'X-Admin-Request': '1' } });
+      if (response.ok || response.status === 401) {
+        window.location.replace('/admin');
+        return;
+      }
+    } catch { /* Keep the retry button available. */ }
+    setLogoutFailed(true);
+  }
+
+  return (
+    <section className="status-panel" aria-live="polite">
+      <h1>Administrare</h1>
+      {status === 'loading' && <p>Verificăm accesul…</p>}
+      {status === 'setup' && <p>Autentificarea cu Google nu este încă configurată.</p>}
+      {status === 'error' && <>
+        <p>Nu am putut verifica sesiunea.</p>
+        <a className="button" href="/admin">Încearcă din nou</a>
+      </>}
+      {status === 'login' && <>
+        <p>{params.get('error') === 'denied' ? 'Acest cont nu are acces. Alege un alt cont Google.'
+          : params.has('error') ? 'Autentificarea nu a reușit. Încearcă din nou.'
+          : 'Folosește contul Google autorizat pentru album.'}</p>
+        <a className="button" href="/api/auth/google">Continuă cu Google</a>
+      </>}
+      {status === 'active' && <>
+        <p className="break-all">Cont conectat<br />{email}</p>
+        {logoutFailed && <p>Deconectarea nu a reușit. Încearcă din nou.</p>}
+        <button className="button" onClick={logout}>Deconectare</button>
+      </>}
+    </section>
+  );
+}

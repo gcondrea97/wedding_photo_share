@@ -237,6 +237,7 @@ After validating the invitation, establish a secure guest session and redirect t
 | GET | `/api/media/:id/preview` | Serve an authorized preview |
 | GET | `/api/auth/google` | Start administrator login |
 | GET | `/api/auth/google/callback` | Complete Google OAuth |
+| GET | `/api/admin/session` | Read authenticated administrator email |
 | POST | `/api/auth/logout` | End administrator session |
 | GET | `/api/admin/stats` | Upload and storage statistics |
 | GET | `/api/admin/media` | List all media |
@@ -399,7 +400,7 @@ Complete the tasks in numerical order.
 
 ### Phase 4 — Google integration
 
-- [ ] **Task 10 — Administrator authentication**
+- [x] **Task 10 — Administrator authentication** (tested locally with simulated Google responses, live verification pending)
 
   - Implement Google OAuth using the server-side authorization code flow.
   - Restrict access to verified addresses in `ADMIN_EMAILS`.

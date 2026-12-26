@@ -1,3 +1,4 @@
+import { AdminPage } from './pages/AdminPage.tsx';
 import { StrictMode, useEffect, useState } from 'react';
 import type { PropsWithChildren } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -98,6 +99,13 @@ function Destination({ title, message }: { title: string; message: string }) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter><GuestLayout><GuestPage /></GuestLayout></BrowserRouter>
+    <BrowserRouter>
+      <GuestLayout>
+        <Routes>
+          <Route path="/admin" element={<AdminPage />} />
+          <Route path="*" element={<GuestPage />} />
+        </Routes>
+      </GuestLayout>
+    </BrowserRouter>
   </StrictMode>,
 );

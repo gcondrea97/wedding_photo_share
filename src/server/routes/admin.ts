@@ -1,0 +1,112 @@
+import { createHash, randomBytes } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import { Router, type Request, type RequestHandler } from 'express';
+import { CodeChallengeMethod, OAuth2Client } from 'google-auth-library';
+import type { AppConfig } from '../services/event.ts';
+
+const loginAge = 10 * 60_000;
+const sessionAge = 12 * 60 * 60_000;
+const randomToken = () => randomBytes(32).toString('base64url');
+const digest = (token: string) => createHash('sha256').update(token).digest('base64url');
+
+function readCookie(request: Request, name: string) {
+  return request.headers.cookie?.split(';').map(value => value.trim())
+    .find(value => value.startsWith(name + '='))?.slice(name.length + 1);
+}
+
+export function createAdminRoutes(database: DatabaseSync, config: AppConfig, clock = () => new Date()) {
+  const router = Router();
+  const origin = new URL(config.APP_URL).origin;
+  const secure = config.NODE_ENV === 'production' || origin.startsWith('https://');
+  const cookie = { httpOnly: true, secure, sameSite: 'lax' as const, path: '/' };
+  const prefix = secure ? '__Host-' : '';
+  const sessionName = prefix + 'wedding_admin';
+  const verifierName = prefix + 'wedding_verifier';
+  const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret, GOOGLE_REDIRECT_URI: redirectUri } = config;
+  const google = clientId && clientSecret && redirectUri && config.ADMIN_EMAILS.length
+    ? new OAuth2Client({ clientId, clientSecret, redirectUri }) : undefined;
+
+  router.use(['/api/auth', '/api/admin'], (_request, response, next) => {
+    response.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+    next();
+  });
+
+  router.get('/api/auth/google', (_request, response) => {
+    if (!google) return response.redirect('/admin?error=setup');
+    const state = randomToken();
+    const verifier = randomToken();
+    const challenge = digest(verifier);
+    const now = clock();
+    database.prepare('DELETE FROM admin_login_attempts WHERE expires_at <= ?').run(now.toISOString());
+    database.prepare('INSERT INTO admin_login_attempts (state, challenge, expires_at) VALUES (?, ?, ?)')
+      .run(state, challenge, new Date(now.getTime() + loginAge).toISOString());
+    response.cookie(verifierName, verifier, { ...cookie, maxAge: loginAge });
+    response.redirect(google.generateAuthUrl({
+      scope: ['openid', 'email'], state, prompt: 'select_account',
+      code_challenge: challenge, code_challenge_method: CodeChallengeMethod.S256,
+    }));
+  });
+
+  router.get('/api/auth/google/callback', async (request, response) => {
+    const { state, code } = request.query;
+    const verifier = readCookie(request, verifierName);
+    if (!google || !verifier || typeof state !== 'string' ||
+        !database.prepare('DELETE FROM admin_login_attempts WHERE state = ? AND challenge = ? AND expires_at > ?')
+          .run(state, digest(verifier), clock().toISOString()).changes) {
+      return response.redirect('/admin?error=login');
+    }
+    response.clearCookie(verifierName, cookie);
+    if (typeof code !== 'string' || !code) return response.redirect('/admin?error=login');
+
+    let email: string | undefined;
+    try {
+      const { tokens } = await google.getToken({ code, codeVerifier: verifier });
+      if (!tokens.id_token) return response.redirect('/admin?error=login');
+      const ticket = await google.verifyIdToken({ idToken: tokens.id_token, audience: clientId });
+      const identity = ticket.getPayload();
+      if (identity?.email_verified === true) email = identity.email?.toLowerCase();
+    } catch {
+      return response.redirect('/admin?error=login');
+    }
+    if (!email || !config.ADMIN_EMAILS.includes(email)) return response.redirect('/admin?error=denied');
+
+    const now = clock();
+    const token = randomToken();
+    const previous = readCookie(request, sessionName);
+    database.prepare('DELETE FROM admin_sessions WHERE expires_at <= ? OR id = ?')
+      .run(now.toISOString(), previous ? digest(previous) : null);
+    database.prepare('INSERT INTO admin_sessions (id, email, expires_at) VALUES (?, ?, ?)')
+      .run(digest(token), email, new Date(now.getTime() + sessionAge).toISOString());
+    response.cookie(sessionName, token, { ...cookie, maxAge: sessionAge });
+    response.redirect('/admin');
+  });
+
+  const requireAdmin: RequestHandler = (request, response, next) => {
+    const token = readCookie(request, sessionName);
+    const session = token && google ? database.prepare('SELECT id, email FROM admin_sessions WHERE id = ? AND expires_at > ?')
+      .get(digest(token), clock().toISOString()) : undefined;
+    if (typeof session?.email !== 'string' || !config.ADMIN_EMAILS.includes(session.email)) {
+      response.status(401).json({ error: 'admin_session_required', configured: Boolean(google) });
+      return;
+    }
+    // Same-origin fetch only. A cross-site form cannot set the custom header.
+    if (!['GET', 'HEAD'].includes(request.method) &&
+        (request.get('Origin') !== origin || request.get('X-Admin-Request') !== '1')) {
+      response.status(403).json({ error: 'invalid_origin_or_header' });
+      return;
+    }
+    response.locals.admin = session;
+    next();
+  };
+
+  router.use('/api/admin', requireAdmin);
+  router.get('/api/admin/session', (_request, response) => {
+    response.json({ email: response.locals.admin.email });
+  });
+  router.post('/api/auth/logout', requireAdmin, (_request, response) => {
+    database.prepare('DELETE FROM admin_sessions WHERE id = ?').run(response.locals.admin.id);
+    response.clearCookie(sessionName, cookie);
+    response.sendStatus(204);
+  });
+  return router;
+}

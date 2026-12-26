@@ -43,12 +43,22 @@ const environmentSchema = z.object({
   const required: Array<keyof typeof config> = [];
   if (config.NODE_ENV === 'production') {
     required.push('EVENT_TOKEN');
+    if (!config.ADMIN_EMAILS.length) {
+      context.addIssue({ code: 'custom', path: ['ADMIN_EMAILS'], message: 'Required' });
+    }
+    if (!config.APP_URL.startsWith('https://')) {
+      context.addIssue({ code: 'custom', path: ['APP_URL'], message: 'HTTPS required' });
+    }
     if (config.STORAGE_PROVIDER !== 'google') {
       context.addIssue({ code: 'custom', path: ['STORAGE_PROVIDER'], message: 'Use google in production' });
     }
   }
   if (config.NODE_ENV === 'production' || config.STORAGE_PROVIDER === 'google') {
     required.push('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI');
+  }
+  if (config.GOOGLE_REDIRECT_URI &&
+      config.GOOGLE_REDIRECT_URI !== new URL('/api/auth/google/callback', config.APP_URL).href) {
+    context.addIssue({ code: 'custom', path: ['GOOGLE_REDIRECT_URI'], message: 'Invalid callback URL' });
   }
   for (const key of required) {
     if (!config[key]) context.addIssue({ code: 'custom', path: [key], message: 'Required' });

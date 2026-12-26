@@ -25,3 +25,9 @@ test('production requires an invitation token and Google OAuth configuration', (
   expect(() => loadConfig({ NODE_ENV: 'production' }))
     .toThrow(/STORAGE_PROVIDER.*EVENT_TOKEN.*GOOGLE_CLIENT_ID.*GOOGLE_CLIENT_SECRET.*GOOGLE_REDIRECT_URI/);
 });
+
+test('Google sign-in requires a callback on the configured application origin', () => {
+  expect(() => loadConfig({ GOOGLE_REDIRECT_URI: 'https://other.example/api/auth/google/callback' }))
+    .toThrow(/GOOGLE_REDIRECT_URI/);
+  expect(() => loadConfig({ NODE_ENV: 'production' })).toThrow(/ADMIN_EMAILS.*APP_URL/);
+});

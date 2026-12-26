@@ -3,8 +3,8 @@
 ## Current status
 
 - Current phase is 4.
-- Completed 9 of 18 tasks. Milestone A is complete.
-- Next task is 10, Administrator authentication.
+- Completed 10 of 18 tasks. Milestone A is complete.
+- Next task is 11, Google Drive storage.
 - Deployment is pending.
 
 ## Completed tasks
@@ -18,24 +18,24 @@
 - Task 07 added a persistent preview queue with one worker, restart recovery, WebP photo previews and thumbnails, and MP4 video previews. Invalid inputs are excluded from preview publication. Processing preserves the original files.
 - Task 08 added the live guest gallery, pagination, lazy thumbnails, and a full-screen photo and video viewer. Gallery and preview requests check guest access and media visibility.
 - Task 09 added private standalone messages with optional names, shared note fields for media submissions, and a Romanian confirmation screen. Pausing media uploads still allows standalone messages.
+- Task 10 added the Romanian admin entry page, Google authorization code flow with PKCE and one-time state, verified email allowlisting, independent SQLite sessions, CSRF checks and logout. Google responses were simulated in tests.
 
 ## Latest test results
 
-- `npm run lint` and `npm run typecheck` passed.
-- `npm test` passed all ten tests, including guestbook privacy, duplicate prevention, text limits, and association of messages with uploaded files.
-- The production build and all seven Chromium tests passed, including anonymous message submission and the confirmation screen.
+- Lint, typecheck and production build passed.
+- All 16 unit and integration tests passed, including authorization, expiration, logout, state handling, secure cookies and guest privacy.
+- All 9 Chromium tests passed, including admin setup and simulated session logout.
 
 ## Outstanding issues
 
-No known blockers for the next task.
+Live Google sign-in is unverified. Follow the administrator sign-in instructions in README.md with a configured OAuth client and real test accounts. The latest visual mockup is separate from the implemented guest homepage.
 
 ## Required external configuration
 
-- Wedding names and date
-- Google Cloud OAuth credentials and Google Drive connection
-- Administrator email addresses
+- Wedding names and date in the deployed environment
+- Google Cloud OAuth credentials, callback URL, administrator emails and Google Drive connection
 - Render hosting and production URL
 
 ## Next implementation step
 
-Complete Task 10 from [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+Task 11 from [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) adds private Google Drive storage. Verify archival against a real folder before marking it complete.

@@ -35,7 +35,7 @@ test('stores anonymous standalone notes privately when media uploads are paused'
     await guest.get(`/api/submissions/${note.id}/status`).expect(200).expect({ files: [] });
     await otherGuest.get(`/api/submissions/${note.id}/status`).expect(404);
     await otherGuest.get('/api/gallery').expect(200).expect({ items: [], nextCursor: null });
-    await otherGuest.get('/api/admin/messages').expect(404);
+    await otherGuest.get('/api/admin/messages').expect(401, { error: 'admin_session_required', configured: false });
     expect(database.prepare('SELECT guest_name, message FROM submissions').all())
       .toEqual([{ guest_name: null, message: 'Casă de piatră!' }]);
   } finally {

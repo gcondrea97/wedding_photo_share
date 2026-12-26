@@ -1,3 +1,4 @@
+import { createAdminRoutes } from './routes/admin.ts';
 import express from 'express';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
@@ -18,6 +19,7 @@ export function createApp(options?: {
   });
 
   if (options) {
+    app.use(createAdminRoutes(options.database, options.config, options.clock));
     app.use(createGuestRoutes(options.database, options.config, options.clock));
   }
 

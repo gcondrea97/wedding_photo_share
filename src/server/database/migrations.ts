@@ -111,4 +111,16 @@ export const migrations = [
       WHERE processing_status = 'ready' AND hidden = 0 AND preview_path IS NOT NULL AND thumbnail_path IS NOT NULL;
     `,
   },
+  {
+    version: 6,
+    sql: `
+      CREATE TABLE admin_login_attempts (
+        state TEXT PRIMARY KEY NOT NULL,
+        challenge TEXT NOT NULL,
+        expires_at TEXT NOT NULL
+      ) STRICT;
+      CREATE INDEX admin_login_expiration ON admin_login_attempts(expires_at);
+      CREATE INDEX admin_session_expiration ON admin_sessions(expires_at);
+    `,
+  },
 ] as const;
