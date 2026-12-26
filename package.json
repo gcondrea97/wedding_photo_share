@@ -53,7 +53,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:e2e": "npm run build && playwright test",
-    "generate:event-token": "node --input-type=module -e \"import { randomBytes } from 'node:crypto'; console.log(randomBytes(32).toString('base64url'))\""
+    "generate:event-token": "node --input-type=module -e \"import { randomBytes } from 'node:crypto'; console.log(randomBytes(32).toString('base64url'))\"",
+    "verify:drive": "node --env-file-if-exists=.env tests/verify-drive.ts"
   },
   "private": true
 }

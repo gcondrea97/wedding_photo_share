@@ -12,14 +12,23 @@ import { openDatabase } from '../../src/server/database/index.ts';
 import { createDriveStorage } from '../../src/server/storage/drive.ts';
 import { archiveNext, recoverArchives, removeArchivedOriginal } from '../../src/server/workers/archive-worker.ts';
 
+import { verifyDrive } from '../verify-drive.ts';
+
 type File = drive_v3.Schema$File;
-function fakeDrive() {
+function fakeDrive(loseFirst = true) {
+  const contents = new Map<string, Buffer>();
   const files = new Map<string, File>();
   const sent: Buffer[] = [];
   const client = {
     files: {
       async generateIds() { return { data: { ids: [randomUUID()] } }; },
-      async get({ fileId }: { fileId: string }) {
+      async list({ q }: { q: string }) {
+        const [parent, prefix] = [...q.matchAll(/'([^']+)'/g)].map(match => match[1]);
+        return { data: { files: [...files.values()].filter(file =>
+          file.parents?.includes(parent) && file.name?.startsWith(prefix)) } };
+      },
+      async get({ fileId, alt }: { fileId: string; alt?: string }) {
+        if (alt === 'media') return { data: contents.get(fileId) };
         if (!files.has(fileId)) throw Object.assign(new Error(), { code: 404 });
         return { data: files.get(fileId) };
       },
@@ -29,11 +38,12 @@ function fakeDrive() {
         if (media) {
           const bytes = await buffer(media.body);
           sent.push(bytes);
+          contents.set(file.id!, bytes);
           file.size = String(bytes.length);
           file.md5Checksum = createHash('md5').update(bytes).digest('hex');
         }
         files.set(file.id!, file);
-        if (media && sent.length === 1) throw new Error('Lost response');
+        if (media && loseFirst && sent.length === 1) throw new Error('Lost response');
         return { data: file };
       },
     },
@@ -113,4 +123,17 @@ test('refuses inaccessible or shared configured folders without silently archivi
     expect(files.get(folders.video)?.parents).toEqual(['private']);
     expect(files.get(folders.photo)?.parents).toEqual(['private']);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('Drive rehearsal checks both downloaded samples and retries the clip without duplicating it', async () => {
+  const { files, client, sent } = fakeDrive(false);
+  const folders = ['Wedding Memories', 'Photos', 'Videos'].map(name => ({ name, drive_id: randomUUID() }));
+  for (const { name, drive_id } of folders) {
+    files.set(drive_id, { name, id: drive_id, mimeType: 'application/vnd.google-apps.folder',
+      ownedByMe: true, shared: false, parents: [folders[0].drive_id] });
+  }
+  await verifyDrive(loadConfig({}), client, folders);
+  expect(sent).toHaveLength(2);
+  expect(files.size).toBe(5);
+  expect([...files.values()].map(file => file.mimeType)).toContain('video/mp4');
 });

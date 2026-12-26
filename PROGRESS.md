@@ -31,7 +31,7 @@ The guest homepage now shows a central invitation and up to 12 recent gallery pr
 ## Latest test results
 
 - Lint, typecheck and production build passed.
-- All 21 unit and integration tests passed, including simulated Drive consent, lost response recovery, metadata mismatches, private folder checks and cleanup.
+- All 22 unit and integration tests passed, including simulated Drive consent, lost response recovery, metadata mismatches, private folder checks and cleanup.
 - All 11 Chromium tests passed, including live homepage updates, viewing media, gallery pause, and layout checks from 320 to 1440 pixels.
 
 ## Outstanding issues
@@ -46,4 +46,4 @@ Live Google sign-in and Drive transfers are unverified. The environment lacks ap
 
 ## Next implementation step
 
-Run the Task 11 live acceptance check in README.md before checking it off in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Task 12 will add Google Sheets guestbook export.
+After Google consent, run `npm run verify:drive` and the Task 11 live acceptance check in README.md before checking it off in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Task 12 will add Google Sheets guestbook export.

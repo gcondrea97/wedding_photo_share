@@ -51,7 +51,9 @@ Login only requests OpenID and email. Only the separate Drive consent flow store
 
 ### Live acceptance check for Task 11
 
-Upload a disposable photo and short clip using a test invitation. Check the correct private folders, download both originals and compare their SHA-256 hashes with the source files. Interrupt connectivity during a third upload to Drive, then restore it and restart the server. Confirm that only one copy appears and its bytes match. Check that the gallery still works after cleanup.
+After consent and folder creation, run `npm run verify:drive` in the same environment as the server. It reads the saved authorization and folder IDs from SQLite in read-only mode. A temporary database isolates the test queue from guest submissions. The command uploads one generated PNG and one generated MP4, simulates a lost archive confirmation on the video, retries, checks for duplicate names in the intended folders and compares both downloads byte for byte. It leaves the two samples in Drive for inspection. Each new run creates new samples. The automated test suite uses a fake Drive and never runs this command against Google.
+
+For a separate end-to-end check, upload a disposable photo and short clip using a test invitation. Check the correct private folders, download both originals and compare their SHA-256 hashes with the source files. Interrupt connectivity during a third upload to Drive, then restore it and restart the server. Confirm that only one copy appears and its bytes match. Check that the gallery still works after cleanup.
 
 Archive jobs are durable and retry with exponential delays from five seconds up to one hour. The server verifies size and the available SHA-256 or MD5 checksum. Local originals are removed only once both archival and preview creation succeed. A failed preview retains its original. Use one server process per data directory. Inspect pending work with the following read-only query on the configured wedding.sqlite file.
 
