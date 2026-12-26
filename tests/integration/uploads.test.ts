@@ -77,3 +77,23 @@ test.each(['local', 'google'])('resumes tus transfers and registers each verifie
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('video size is enforced in bytes and an unsupported file rejects the entire batch', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'wedding-limits-'));
+  try {
+    using database = openDatabase(directory);
+    const config = loadConfig({ NODE_ENV: 'test', EVENT_TOKEN: 'invite', DATA_DIRECTORY: directory, MAX_VIDEO_MB: '1' });
+    const guest = request.agent(createApp({ database, config }));
+    await guest.get('/w/invite').expect(302);
+    const clip = { id: randomUUID(), name: 'dance.mov', type: 'video/quicktime', size: 1_000_000 };
+    const submission = { id: randomUUID(), files: [clip] };
+    await guest.post('/api/submissions').send({ ...submission, files: [{ ...clip, size: clip.size + 1 }] }).expect(422);
+    const unsupported = { id: randomUUID(), name: 'note.txt', type: 'text/plain', size: 20 };
+    await guest.post('/api/submissions').send({ ...submission, files: [clip, unsupported] }).expect(422);
+    for (const table of ['submissions', 'upload_sessions', 'jobs']) {
+      expect(database.prepare(`SELECT count(*) AS total FROM ${table}`).get()?.total).toBe(0);
+    }
+    await guest.post('/api/submissions').send(submission).expect(201);
+    expect(database.prepare('SELECT expected_size_bytes FROM upload_sessions').get()?.expected_size_bytes).toBe(clip.size);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});

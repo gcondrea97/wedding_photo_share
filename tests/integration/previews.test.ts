@@ -20,6 +20,7 @@ test('recovers the persistent queue and generates private previews without modif
     { id: randomUUID(), kind: 'video', name: 'sample.mov', expected: 'ready' },
     { id: randomUUID(), kind: 'video', name: 'long.mp4', expected: 'rejected' },
     { id: randomUUID(), kind: 'photo', name: 'broken.png', expected: 'rejected' },
+    { id: randomUUID(), kind: 'photo', name: 'rotated.heic', expected: 'ready' },
   ] as const;
   const originals = new Map<string, Buffer>();
   const input = (index: number) => join(directory, 'uploads', fixtures[index].id);
@@ -47,6 +48,7 @@ test('recovers the persistent queue and generates private previews without modif
       ]);
       writeFileSync(input(6), Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'));
 
+      copyFileSync('tests/fixtures/rotated.heic', input(7));
       for (const [index, fixture] of fixtures.entries()) {
         const original = readFileSync(input(index));
         originals.set(fixture.id, original);
@@ -80,6 +82,17 @@ test('recovers the persistent queue and generates private previews without modif
         const preview = await sharp(join(directory, 'previews', `${fixture.id}.webp`)).metadata();
         expect(preview.format).toBe('webp');
         expect(preview.width).toBeLessThanOrEqual(1600);
+      }
+
+      // Same encoded pixels as synthetic.heic, with a 90° counterclockwise irot property.
+      // The gold patch must end up below the blue center, even after WebP compression.
+      for (const suffix of ['.webp', '-thumb.webp']) {
+        const output = sharp(join(directory, 'previews', fixtures[7].id + suffix));
+        const { data, info } = await output.removeAlpha().raw().toBuffer({ resolveWithObject: true });
+        expect(info).toMatchObject({ width: 64, height: 96, channels: 3 });
+        const blue = (y: number) => data[(y * info.width + 24) * 3 + 2];
+        expect(blue(63)).toBeLessThan(80);
+        expect(blue(32)).toBeGreaterThan(200);
       }
 
       const videoPath = join(directory, 'previews', `${fixtures[4].id}.mp4`);

@@ -10,8 +10,9 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH },
   },
   webServer: {
-    command: 'npm start',
-    env: { ADMIN_EMAILS: '', GOOGLE_REDIRECT_URI: '', PORT: String(port), NODE_ENV: 'test', EVENT_TOKEN: 'browser-test-only', WEDDING_DATE: '2099-01-01' },
+    command: 'node --import ./tests/browser-env.ts dist/server/index.js --serve-client',
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
+    env: { APP_URL: baseURL, PORT: String(port), NODE_ENV: 'test', EVENT_TOKEN: 'browser-test-only' },
     url: `${baseURL}/api/health`,
   },
 });

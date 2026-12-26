@@ -141,3 +141,30 @@ test('disk exhaustion rejects new slots and a paused chunk resumes after space i
   await patch(10, sample.subarray(10)).expect(204);
   expect(readFileSync(join(ctx.config.DATA_DIRECTORY, 'uploads', id))).toEqual(sample);
 });
+
+test('the same guest resumes a partial tus transfer after the server and database reopen', async () => {
+  using ctx = setup();
+  const invitation = await request(ctx.app).get('/w/invite-only').expect(302);
+  const cookie = invitation.headers['set-cookie'][0].split(';')[0];
+  const tus = { Cookie: cookie, 'Tus-Resumable': '1.0.0' };
+  const submission = batch();
+  const id = submission.files[0].id;
+  const path = '/api/uploads/' + id;
+  await request(ctx.app).post('/api/submissions').set('Cookie', cookie).send(submission).expect(201);
+  await request(ctx.app).post('/api/uploads').set(tus).set('X-Upload-Id', id)
+    .set('Upload-Length', String(sample.length)).expect(201);
+  await request(ctx.app).patch(path).set(tus).set('Content-Type', 'application/offset+octet-stream')
+    .set('Upload-Offset', '0').send(sample.subarray(0, 20)).expect(204);
+  ctx.database.close();
+
+  using database = openDatabase(ctx.config.DATA_DIRECTORY);
+  const uploads = manageUploads(database, ctx.config, ctx.clock);
+  await uploads.sweep();
+  const reopened = createApp({ database, config: ctx.config, clock: ctx.clock, uploads });
+  await request(reopened).head(path).set(tus).expect(200).expect('Upload-Offset', '20');
+  await request(reopened).patch(path).set(tus).set('Content-Type', 'application/offset+octet-stream')
+    .set('Upload-Offset', '20').send(sample.subarray(20)).expect(204);
+  await request(reopened).post('/api/submissions').set('Cookie', cookie).send(submission).expect(200);
+  expect(readFileSync(join(ctx.config.DATA_DIRECTORY, 'uploads', id))).toEqual(sample);
+  expect(database.prepare('SELECT media_id, status FROM jobs').all()).toEqual([{ media_id: id, status: 'pending' }]);
+});

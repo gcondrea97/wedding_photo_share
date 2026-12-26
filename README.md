@@ -31,6 +31,20 @@ The browser test builds the app and runs it against Express. Set `PLAYWRIGHT_CHR
 
 See [PROGRESS.md](PROGRESS.md) for the current implementation status.
 
+### Automated regression coverage
+
+The browser server runs the compiled app with temporary local storage and an isolated event. Its preload clears inherited Google settings and skips the local environment file. The two-session test starts its own loopback server and simulates Google authentication. The separate `npm run verify:drive` command below is the live check and is excluded from both automated suites.
+
+| Scenario | Test files under tests/ |
+|---|---|
+| Decode the QR, accept or reject an invitation, upload two photos and moderate a private submission | `e2e/journey.spec.ts`, `integration/admin.test.ts` |
+| Resume interrupted transfers, recover jobs after restart, reject unsupported files and oversized videos | `integration/uploads.test.ts`, `integration/recovery.test.ts` |
+| HEIC orientation and video processing | `integration/previews.test.ts` |
+| Private standalone messages, gallery privacy, blocked previews and expired invitations | `integration/guestbook.test.ts`, `integration/gallery.test.ts`, `integration/guest.test.ts` |
+| Drive outage and retry without duplicate files or spreadsheet rows | `integration/drive.test.ts`, `integration/sheets.test.ts` |
+
+The HEIC fixtures contain the same synthetic scene. The rotated variant adds a quarter-turn counterclockwise orientation property. The preview test checks the position of a colored patch in both the thumbnail and the larger image.
+
 ## Administrator sign-in
 
 Open `/admin` directly. Guest invitations and event closing dates do not control administrator access. The page shows configuration guidance when sign-in is unavailable.

@@ -496,7 +496,7 @@ Complete the tasks in numerical order.
 
   **Done when** the application handles invalid files, exhausted storage, interrupted transfers and service restarts without losing accepted originals.
 
-- [ ] **Task 16 — Automated testing**
+- [x] **Task 16 — Automated testing**
 
   Add automated tests covering these scenarios.
 
