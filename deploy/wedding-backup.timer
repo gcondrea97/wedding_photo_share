@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up wedding media every fifteen minutes
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

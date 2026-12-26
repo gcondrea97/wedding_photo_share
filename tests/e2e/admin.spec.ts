@@ -71,3 +71,34 @@ test('couple manages the event on mobile and prints only the QR sign', async ({ 
   await page.evaluate(() => document.fonts.ready);
   await page.pdf({ path: testInfo.outputPath('sign.pdf'), preferCSSPageSize: true, printBackground: true });
 });
+
+test('local administration shows backup warnings and controls manual Drive transfers', async ({page}) => {
+  let logged = false;
+  let state = 'idle';
+  await page.route('**/api/auth/password', route => {
+    logged = route.request().postDataJSON().password === 'test only';
+    return route.fulfill({ status: logged ? 204 : 401 });
+  });
+  await page.route('**/api/admin/**', route => {
+    const name = new URL(route.request().url()).pathname.split('/').pop();
+    switch (name) {
+      case 'session': return route.fulfill(logged ? { json: { local:true,email:'Administrator',driveConnected:true } }
+        : { status:401,json:{configured:true,local:true} });
+      case 'stats': return route.fulfill({ json:{jobs:[],photos:1,videos:0,messages:0} });
+      case 'storage': return route.fulfill({ json:{status:'local'} });
+      case 'transfer': return route.fulfill({json:{state,files:1,bytes:1024,copied:0,done:0,remaining:12e9,lastBackup:0}});
+      case 'start': case 'pause': case 'resume':
+        state = name === 'pause' ? 'paused' : 'running';
+        return route.fulfill({ status:204 });
+      default: return route.fulfill({ status:404 });
+    }
+  });
+  await page.goto('/admin');
+  await page.getByLabel('Parola de administrare').fill('test only');
+  await page.getByRole('button',{name:'Intră în cont'}).click();
+  await expect(page.getByText(/Nu există o copie/)).toBeVisible();
+  for (const name of ['Copiază în Drive','Pauză','Reia transferul']) {
+    await page.getByRole('button',{name,exact:true}).click();
+  }
+  await expect(page.getByText('Transfer în curs')).toBeVisible();
+});

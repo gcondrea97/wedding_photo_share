@@ -21,15 +21,15 @@ test('rejects invalid numbers, calendar dates and time zones', () => {
   })).toThrow(/PORT.*WEDDING_DATE.*WEDDING_TIMEZONE/);
 });
 
-test('production requires an invitation token and Google OAuth configuration', () => {
+test('local production requires an invitation token, password and event date', () => {
   expect(() => loadConfig({ NODE_ENV: 'production' }))
-    .toThrow(/STORAGE_PROVIDER.*EVENT_TOKEN.*GOOGLE_CLIENT_ID.*GOOGLE_CLIENT_SECRET.*GOOGLE_REDIRECT_URI/);
+    .toThrow(/EVENT_TOKEN.*ADMIN_PASSWORD_HASH.*WEDDING_DATE/);
 });
 
 test('Google sign-in requires a callback on the configured application origin', () => {
   expect(() => loadConfig({ GOOGLE_REDIRECT_URI: 'https://other.example/api/auth/google/callback' }))
     .toThrow(/GOOGLE_REDIRECT_URI/);
-  expect(() => loadConfig({ NODE_ENV: 'production' })).toThrow(/ADMIN_EMAILS.*APP_URL/);
+  expect(() => loadConfig({ NODE_ENV: 'production' })).toThrow(/APP_URL/);
 });
 
 test('Drive needs an owner and a valid encryption key', () => {

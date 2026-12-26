@@ -1,3 +1,4 @@
+import { LocalStoragePanel, PasswordLogin } from './LocalAdmin.tsx';
 import { Dashboard } from './Dashboard.tsx';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -5,6 +6,7 @@ import { useSearchParams } from 'react-router-dom';
 export function AdminPage() {
   const [params] = useSearchParams();
   const [status, setStatus] = useState<'loading' | 'setup' | 'login' | 'active' | 'error'>('loading');
+  const [local, setLocal] = useState(false);
   const [email, setEmail] = useState('');
   const [driveConnected, setDriveConnected] = useState<boolean>();
   const [driveError, setDriveError] = useState(params.has('error'));
@@ -18,6 +20,7 @@ export function AdminPage() {
         const response = await fetch('/api/admin/session', { signal: controller.signal });
         const data = await response.json();
         if (controller.signal.aborted) return;
+        setLocal(Boolean(data.local));
         if (response.status === 401) setStatus(data.configured ? 'login' : 'setup');
         else if (response.ok && data.email) {
           setEmail(data.email);
@@ -65,7 +68,8 @@ export function AdminPage() {
         <p>Nu am putut verifica sesiunea.</p>
         <a className="button" href="/admin">Încearcă din nou</a>
       </>}
-      {status === 'login' && <>
+      {status === 'login' && local && <PasswordLogin />}
+      {status === 'login' && !local && <>
         <p>{params.get('error') === 'denied' ? 'Acest cont nu are acces. Alege un alt cont Google.'
           : params.has('error') ? 'Autentificarea nu a reușit. Încearcă din nou.'
           : 'Folosește contul Google autorizat pentru album.'}</p>
@@ -77,6 +81,7 @@ export function AdminPage() {
           <button className="button" onClick={logout}>Deconectare</button>
         </div>
         <Dashboard />
+        {local && <LocalStoragePanel connected={driveConnected} />}
         {driveConnected !== undefined && <div>
           <p>{driveConnected ? 'Accesul la Google Drive a fost autorizat.'
             : 'Conectează Google Drive pentru a salva fotografiile și clipurile originale într-un dosar privat.'}</p>

@@ -1,0 +1,30 @@
+name: wedding
+services:
+  app:
+    build: .
+    image: wedding-photo-share:local
+    restart: unless-stopped
+    stop_grace_period: 60s
+    env_file: ${WEDDING_CONFIG_DIR:-/srv/wedding/config}/app.env
+    environment:
+      NODE_ENV: production
+      PORT: "10000"
+      DATA_DIRECTORY: /data/wedding
+      STORAGE_PROVIDER: local
+      VIPS_CONCURRENCY: "2"
+    volumes:
+      - /srv/wedding/data:/data/wedding
+    cpus: 2
+    mem_limit: 2g
+    logging: &logs
+      driver: local
+      options: {max-size: 10m, max-file: "3"}
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    env_file: ${WEDDING_CONFIG_DIR:-/srv/wedding/config}/tunnel.env
+    command: tunnel --no-autoupdate run
+    depends_on:
+      app:
+        condition: service_healthy
+    logging: *logs

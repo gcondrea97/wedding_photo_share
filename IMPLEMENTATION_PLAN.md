@@ -34,11 +34,11 @@ Build a mobile-first wedding website where guests scan a QR code and share memor
 | Guestbook message | Optional, including standalone messages |
 | Gallery | Automatically publish processed media previews |
 | Guestbook visibility | Couple only |
-| Original files | Private Google Drive |
-| Administration | Google sign-in |
+| Original files | Local disk, optional manual Drive copy |
+| Administration | Local password |
 | Guest access expiration | 30 days after the wedding |
 | Design | Elegant and minimal with baby blue, gold accents and white backgrounds |
-| Hosting | Render with persistent storage |
+| Hosting | Ubuntu Server, Docker Compose and Cloudflare Tunnel |
 
 ### Guest journey
 
@@ -99,7 +99,7 @@ Before submission, tell guests that anyone with the wedding link can see their p
 | Google integration | `googleapis` |
 | QR generation | `qrcode` |
 | Automated testing | Vitest, Supertest, Playwright |
-| Deployment | Docker on Render |
+| Deployment | Docker Compose on Ubuntu Server |
 
 Use one repository, one npm project, one backend service and one persistent disk. Run background processing through a durable SQLite job queue within the backend service.
 
@@ -188,7 +188,7 @@ MAX_VIDEO_MB=200
 MAX_VIDEO_SECONDS=60
 ```
 
-Use local storage during development. Production must require valid Google credentials and a configured event token.
+Keep STORAGE_PROVIDER=local in production. Require HTTPS, ADMIN_PASSWORD_HASH, WEDDING_DATE and EVENT_TOKEN. Drive credentials are optional until manual copy.
 
 ## 4. Data and API contracts
 
@@ -235,6 +235,10 @@ After validating the invitation, establish a secure guest session and redirect t
 | GET | `/api/gallery` | Paginated visible media |
 | GET | `/api/media/:id/thumbnail` | Serve an authorized thumbnail |
 | GET | `/api/media/:id/preview` | Serve an authorized preview |
+| POST | `/api/auth/password` | Local administrator login |
+| GET | `/api/admin/guestbook.csv`, `/api/admin/transfer.csv` | Private exports |
+| GET | `/api/admin/transfer` | Disk, backup and transfer status |
+| POST | `/api/admin/transfer/:action` | start, pause, resume or verify |
 | GET | `/api/auth/google` | Start administrator login |
 | GET | `/api/auth/google/callback` | Complete Google OAuth |
 | GET | `/api/admin/session` | Read authenticated administrator email |
@@ -259,16 +263,15 @@ flowchart LR
     A[Upload] --> B[Temporary storage]
     B --> C[Validate file]
     C --> D[Processing queue]
-    D --> E[Archive original in Drive]
     D --> F[Generate preview]
-    E --> G[Verify archive]
     F --> H[Publish gallery preview]
-    G --> I[Check both jobs completed]
-    F --> I
-    I --> J[Remove temporary original]
+    C --> I[Keep local original]
+    I --> J[Backup every 15 minutes]
+    I --> K[Admin starts a Drive copy]
+    K --> L[Verify destination and checksum]
 ```
 
-Track preview processing and archival separately. Keep the original available for retry if the Drive transfer fails. Delete the temporary original only after verifying the archive and completing preview processing.
+Local originals survive transfer, retries and event closure. The Render configuration is a legacy alternative on a separate disk.
 
 ## 5. Implementation tasks
 
@@ -402,58 +405,18 @@ Complete the tasks in numerical order.
 
 **Milestone A** requires the complete guest experience to work locally without Google credentials.
 
-### Phase 4 — Google integration
+### Phase 4 — Administration and optional Google integration
 
-- [x] **Task 10 — Administrator authentication** (tested locally with simulated Google responses, live verification pending)
-
-  - Implement Google OAuth using the server-side authorization code flow.
-  - Restrict access to verified addresses in `ADMIN_EMAILS`.
-  - Use secure, HTTP-only production session cookies.
-  - Validate OAuth state and protect administrative mutations against CSRF.
-  - Provide logout functionality.
-  - Keep administrator access available after the guest event closes.
-
-  **Done when** authorized accounts can access the dashboard and unauthorized accounts are rejected.
-
-- [ ] **Task 11 — Google Drive storage**
-
-  - Implement the Google Drive storage provider.
-  - Request the minimum Google Drive permissions needed for app-created files.
-  - Connect the owner's personal Google account once with offline access.
-  - Encrypt stored refresh credentials.
-  - Create the private folder structure shown below. Task 12 supplies the Guestbook spreadsheet.
-  - Upload original files with unique identifiers.
-  - Verify stored file size and checksum when available.
-  - Retry temporary Google API failures with exponential backoff.
-  - Prevent duplicate Drive files during retries.
-  - Remove temporary originals only after successful archival and completed preview processing.
-
-  ```text
-  Wedding Memories/
-  ├── Photos/
-  ├── Videos/
-  └── Guestbook
-  ```
-
-  **Done when** real test files appear in the intended private Drive folder with original quality preserved, including after a simulated connection failure.
-
-- [ ] **Task 12 — Google Sheets guestbook** (implemented, live verification pending)
-
-  - Create a private Google spreadsheet in the wedding folder.
-  - Add a row for each submission.
-  - Include submission ID, timestamp, name, message and private Drive file links.
-  - Write guest input as literal text to prevent spreadsheet formula execution.
-  - Synchronize changes through the background queue.
-  - Prevent duplicate rows during retries.
-
-  **Done when** messages and associated media links appear in the private spreadsheet and synchronization recovers from temporary failures.
+- [x] **Task 10 — Local password**. Argon2id, throttling, secure cookies, 12-hour sessions and CSRF checks. Google OAuth only grants Drive access in the laptop deployment.
+- [ ] **Task 11 — Manual Drive transfer**. Connect the owner's private account with offline consent. Verify the quota, retained originals, restart, duplicate avoidance, size and checksums with a live account. Check Fotografii, Videoclipuri, Guestbook and Rapoarte after a second sync.
+- [x] **Task 12 — Guestbook**. Keep submissions in SQLite with a private CSV export. Sheets is optional in the legacy profile.
 
 ### Phase 5 — Couple's dashboard
 
 - [x] **Task 13 — Dashboard and moderation** (local tests with simulated Google services)
 
   - Display total photographs, videos and guestbook submissions.
-  - Show remaining Google Drive space and pending or failed background jobs.
+  - Show remaining local space and pending or failed background jobs.
   - Add media management and a private guestbook.
   - Add upload and gallery availability controls.
   - Allow administrators to hide and restore gallery items without deleting the original files.
@@ -478,14 +441,14 @@ Complete the tasks in numerical order.
 
   **Done when** the printed QR code can be scanned successfully using both iPhone and Android devices.
 
-**Milestone B** requires the feature-complete application to be connected to Google Drive.
+**Milestone B** requires local collection to work without Google.
 
 ### Phase 6 — Reliability and deployment
 
 - [x] **Task 15 — Security and recovery** (local tests with simulated Google capacity)
 
   - Add rate limiting suitable for guests sharing venue Wi-Fi.
-  - Check available disk space and Drive capacity before accepting uploads.
+  - Check disk capacity before accepting uploads and Drive capacity before manual copy.
   - Protect temporary files and original media.
   - Apply processing timeouts and resource limits.
   - Clean up abandoned incomplete uploads after 24 hours.
@@ -522,21 +485,11 @@ Complete the tasks in numerical order.
 
   **Done when** all automated checks pass and Playwright completes the main guest and administrator journeys.
 
-- [ ] **Task 17 — Docker and Render deployment**
-
-  See [deployment and restart checks](DEPLOYMENT.md). Keep this task open until the hosted restart and live Google authorization checks pass.
-
-  - Create a multi-stage Dockerfile.
-  - Include FFmpeg, FFprobe, libheif and required image-processing dependencies.
-  - Configure a persistent disk mounted at `/data`.
-  - Configure production environment variables.
-  - Serve the frontend and API from the same origin.
-  - Configure health checks.
-  - Document Google Cloud API activation, OAuth consent configuration and redirect URLs.
-  - Verify that Google refresh authorization will remain usable throughout the wedding period.
-  - Document database backup and recovery procedures.
-
-  **Done when** the deployed application survives a restart and retains its media previews, database and background jobs.
+- [ ] **Task 17 — Home deployment**. Follow [UBUNTU.md](UBUNTU.md) and retain the older Render option only for isolated installations.
+  - [x] 17A–C. Local production, independent login, manual archive and CSV reports. Live Drive verification belongs to Task 11.
+  - [ ] 17D. Install Docker Compose on the laptop, test lid closure, resource limits and automatic restart.
+  - [ ] 17E. Connect the permanent hostname via Cloudflare Tunnel and verify HTTPS from mobile data.
+  - [ ] 17F. Mount a separate disk, enable the 15-minute timer and prove restoration before printing the final QR.
 
 - [ ] **Task 18 — Wedding rehearsal**
 
@@ -585,7 +538,7 @@ None identified.
 - Google Cloud OAuth credentials
 - Google Drive connection
 - Administrator email addresses
-- Render hosting
+- Ubuntu Server, external disk and Cloudflare Tunnel
 - Production URL
 
 ## Next implementation step
@@ -633,6 +586,6 @@ Do not start the next task automatically.
 
 ## 8. Scope and assumptions
 
-The initial release supports one wedding. Plan for about 100 GB of available Google Drive storage and a provisional hosting budget of €10–30 per month, subject to provider pricing and actual usage. Google Drive storage costs are separate.
+The initial release supports one wedding. Size both local disks for the expected originals, previews and SQLite snapshots. Budget separately for the domain, power, hardware and optional Drive storage.
 
 Facial recognition, AI photo selection, likes, comments, multiple weddings and native mobile applications are deferred.

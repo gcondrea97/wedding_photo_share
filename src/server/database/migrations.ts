@@ -154,4 +154,16 @@ export const migrations = [
       CREATE INDEX pending_uploads ON upload_sessions(expires_at) WHERE status='pending';
     `,
   },
+  {
+    version: 10,
+    sql: `
+      CREATE TABLE transfer (
+        id INTEGER PRIMARY KEY CHECK(id=1),
+        state TEXT NOT NULL CHECK(state IN ('idle','running','paused','complete','error')),
+        reason TEXT
+      ) STRICT;
+      INSERT INTO transfer(id,state) VALUES(1,'idle');
+      CREATE TABLE drive_reports (name TEXT PRIMARY KEY, drive_id TEXT NOT NULL UNIQUE) STRICT;
+    `,
+  },
 ] as const;

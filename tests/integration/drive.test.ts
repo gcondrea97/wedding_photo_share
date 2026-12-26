@@ -1,3 +1,5 @@
+import { beginTransfer, transferStatus } from '../../src/server/services/transfer.ts';
+import { passwordHash } from '../../src/server/services/password.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -31,6 +33,13 @@ function fakeDrive(loseFirst = true) {
         if (alt === 'media') return { data: contents.get(fileId) };
         if (!files.has(fileId)) throw Object.assign(new Error(), { code: 404 });
         return { data: files.get(fileId) };
+      },
+      async update({ fileId, media }: { fileId: string; media: { body: Readable } }) {
+        const file = files.get(fileId)!;
+        const bytes = await buffer(media.body);
+        file.md5Checksum = createHash('md5').update(bytes).digest('hex');
+        contents.set(fileId, bytes);
+        return { data: file };
       },
       async create({ requestBody, media }: { requestBody: File; media?: { body: Readable } }) {
         const file: File = { ...requestBody, ownedByMe: true, shared: false, trashed: false };
@@ -136,4 +145,40 @@ test('Drive rehearsal checks both downloaded samples and retries the clip withou
   expect(sent).toHaveLength(2);
   expect(files.size).toBe(5);
   expect([...files.values()].map(file => file.mimeType)).toContain('video/mp4');
+});
+
+test('manual transfers retain originals, verify checksums and update CSV reports without duplicating files', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wedding-manual-'));
+  try {
+    using db = openDatabase(dir);
+    const config = loadConfig({ DATA_DIRECTORY:dir, ADMIN_PASSWORD_HASH:await passwordHash('example for test') });
+    const { client, files } = fakeDrive(false);
+    const storage = createDriveStorage(db,config,client,new AbortController().signal);
+    const id = randomUUID();
+    const path = join(dir,'uploads',id);
+    const bytes = await sharp({create:{width:10,height:10,channels:3,background:'white'}}).png().toBuffer();
+    writeFileSync(path,bytes);
+    db.exec("INSERT INTO submissions(id,created_at,message) VALUES('s','today','test')");
+    db.prepare(`INSERT INTO media(id,submission_id,kind,size_bytes,original_name,created_at,processing_status)
+      VALUES(?,'s','photo',?,'test.png','today','ready')`).run(id,bytes.length);
+    expect(beginTransfer(db,'start',bytes.length)).toBe(204);
+    await archiveNext(db,storage,Date.now(),true);
+    expect(transferStatus(db,dir)).toMatchObject({done:1,copied:bytes.length});
+    await storage.uploadReports();
+    expect([...files.values()].map(f=>f.name)).toContain('mesaje.csv');
+    const remote = [...files.values()].find(f=>f.name===id+'.png')!;
+    const expected = remote.md5Checksum;
+    remote.md5Checksum = null;
+    db.exec("UPDATE transfer SET state='complete'");
+    expect(beginTransfer(db,'verify',0)).toBe(204);
+    await archiveNext(db,storage,Date.now(),true);
+    expect(transferStatus(db,dir)).toMatchObject({ retries: 1 });
+    remote.md5Checksum = expected;
+    await archiveNext(db,storage,Date.now()+10000,true);
+    await storage.uploadReports();
+    expect(transferStatus(db,dir)).toMatchObject({ done: 1 });
+    expect(files.size).toBe(8);
+    expect(db.prepare("SELECT 1 FROM jobs WHERE kind='sheet'").get()).toBeUndefined();
+    expect(existsSync(path)).toBe(true);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
 });

@@ -1,3 +1,4 @@
+import { beginTransfer, guestbook, report, transferStatus } from '../services/transfer.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { Router, json } from 'express';
 import QRCode from 'qrcode';
@@ -14,6 +15,24 @@ const size = 24;
 
 export function dashboardRoutes(db: DatabaseSync, config: AppConfig, clock: () => Date) {
   const router = Router();
+  router.get('/guestbook.csv', (_req, res) => res.attachment('mesaje.csv').send(guestbook(db)));
+  router.get('/transfer.csv', (_req, res) => res.attachment('transfer.csv').send(report(db)));
+  if (config.ADMIN_PASSWORD_HASH) {
+    router.get('/transfer', (_req, res) => res.json(transferStatus(db, config.DATA_DIRECTORY)));
+    router.post('/transfer/:action', async (req, res) => {
+      const action = req.params.action;
+      if (action === 'pause') {
+        const result = db.prepare("UPDATE transfer SET state='paused' WHERE state='running'").run();
+        return res.sendStatus(result.changes ? 204 : 409);
+      }
+      if (action !== 'start' && action !== 'resume' && action !== 'verify') return res.sendStatus(400);
+      if (!config.GOOGLE_CLIENT_ID || !db.prepare('SELECT 1 FROM google_credentials').get()) return res.sendStatus(409);
+      let capacity: number;
+      try { capacity = await driveSpace(db, config); }
+      catch { return res.sendStatus(503); }
+      return res.sendStatus(beginTransfer(db, action, capacity));
+    });
+  }
   router.get('/stats', (_request, response) => {
     const event = readEvent(db, config, clock());
     const flags = db.prepare('SELECT uploads_enabled, gallery_enabled FROM settings WHERE id=1').get()!;

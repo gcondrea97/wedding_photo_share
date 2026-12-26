@@ -2,11 +2,13 @@
 
 See the [Wedding Photo Share implementation guide](IMPLEMENTATION_PLAN.md) for the 18 development tasks, acceptance criteria, and instructions for resuming work.
 
-See [Docker and Render deployment](DEPLOYMENT.md) for the container test, production settings, Google authorization, backup and recovery.
+**Production on the home laptop** — Follow [the Romanian Ubuntu guide](UBUNTU.md) for Docker Compose, Cloudflare Tunnel, password setup, backups and manual Drive transfers. Use local storage throughout. No Google account is required to collect media.
+
+The [Render deployment](DEPLOYMENT.md) remains a legacy alternative for a separate disk. Never switch the home data directory to automatic Google storage. That mode can remove archived originals.
 
 ## Local development
 
-Use Node.js 24 and npm. Start the frontend and API from the repository root.
+Use Node.js 24.7+ (24.x) and npm. Start the frontend and API from the repository root.
 
 ```sh
 npm ci
@@ -47,7 +49,13 @@ The browser server runs the compiled app with temporary local storage and an iso
 
 The HEIC fixtures contain the same synthetic scene. The rotated variant adds a quarter-turn counterclockwise orientation property. The preview test checks the position of a colored patch in both the thumbnail and the larger image.
 
+## Local administrator
+
+Generate ADMIN_PASSWORD_HASH from stdin with `npm run --silent admin:password` using the hidden-input example in [UBUNTU.md](UBUNTU.md). Keep the result private. Set EVENT_TOKEN, WEDDING_DATE and a permanent HTTPS APP_URL in production. At /admin, local password sessions expire after 12 hours. The dashboard offers private CSV exports and transfer controls. A second disk and scheduled backup are strongly recommended.
+
 ## Administrator sign-in
+
+The Google login, automatic Drive and Sheets instructions below apply only to the legacy Google profile. For local storage follow [manual consent and copy](UBUNTU.md#5-copiere-opțională-în-drive).
 
 Open `/admin` directly. Guest invitations and event closing dates do not control administrator access. The page shows configuration guidance when sign-in is unavailable.
 

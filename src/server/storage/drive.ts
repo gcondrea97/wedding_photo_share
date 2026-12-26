@@ -1,3 +1,5 @@
+import { Readable } from 'node:stream';
+import { guestbook, report } from '../services/transfer.ts';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
@@ -63,9 +65,34 @@ export function createDriveStorage(db: DatabaseSync, config: AppConfig, client: 
     return id;
   }
 
+  const manual = Boolean(config.ADMIN_PASSWORD_HASH);
+  const rootFolder = () => folder(manual ? 'Nunta ' + (config.COUPLE_NAMES || 'noastră') : 'Wedding Memories',
+    undefined, config.GOOGLE_DRIVE_FOLDER_ID);
+
+  async function uploadReports() {
+    const root = await rootFolder();
+    for (const [directory, name, text] of [
+      ['Guestbook', 'mesaje.csv', guestbook(db)],
+      ['Rapoarte', 'transfer.csv', report(db)],
+    ]) {
+      const parent = await folder(directory, root);
+      const row = db.prepare('SELECT drive_id FROM drive_reports WHERE name=?').get(name);
+      const id = row ? String(row.drive_id) : await reserve();
+      if (!row) db.prepare('INSERT INTO drive_reports VALUES(?,?)').run(name, id);
+      const existing = row && await lookup(id);
+      const media = { mimeType: 'text/csv', body: Readable.from([Buffer.from(text)]) };
+      if (existing) checkPrivate(existing, id, parent);
+      const file = existing
+        ? (await client.files.update({ fileId: id, media, fields }, options)).data
+        : (await client.files.create({ requestBody: { id, name, parents: [parent], mimeType: 'text/csv' }, media, fields }, options)).data;
+      checkPrivate(file, id, parent);
+      if (file.md5Checksum !== createHash('md5').update(text).digest('hex')) throw new Error('CSV verification failed');
+    }
+  }
+
   async function prepare() {
-    const root = await folder('Wedding Memories', undefined, config.GOOGLE_DRIVE_FOLDER_ID);
-    return { photo: await folder('Photos', root), video: await folder('Videos', root) };
+    const root = await rootFolder();
+    return { photo: await folder(manual ? 'Fotografii' : 'Photos', root), video: await folder(manual ? 'Videoclipuri' : 'Videos', root) };
   }
 
   async function archive(original: Original) {
@@ -94,6 +121,7 @@ export function createDriveStorage(db: DatabaseSync, config: AppConfig, client: 
     checkPrivate(file, id, parent);
     if (Number(file.size) !== original.size_bytes) throw new Error('Drive size mismatch');
     const checksum = file.sha256Checksum || file.md5Checksum;
+    if (manual && !checksum) throw new Error('Drive checksum unavailable');
     if (checksum) {
       const hash = createHash(file.sha256Checksum ? 'sha256' : 'md5');
       for await (const chunk of createReadStream(path, { signal })) hash.update(chunk);
@@ -101,5 +129,5 @@ export function createDriveStorage(db: DatabaseSync, config: AppConfig, client: 
     }
   }
 
-  return { prepare, archive };
+  return { prepare, archive, uploadReports };
 }

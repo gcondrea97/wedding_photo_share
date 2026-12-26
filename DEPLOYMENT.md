@@ -1,4 +1,6 @@
-# Deploying Wedding Photo Share
+# Legacy Render deployment
+
+Use [Ubuntu Server](UBUNTU.md) for the home laptop. This alternative uses a separate Google-backed disk with automatic deletion after archive. Never reuse a local-first disk here.
 
 ## Check the image
 
@@ -9,7 +11,7 @@ docker build -t wedding-photo-share:check .
 ./deploy/check-docker.sh
 ```
 
-The check uses an isolated disposable volume and disables external networking. It submits a HEIC fixture and a generated MP4 in local mode, replaces the container with a production configuration using dummy credentials, then checks SQLite, queued work and media across a restart. No live Google access is tested.
+The check uses an isolated disposable volume and disables external networking. It submits a HEIC fixture and a generated MP4 in local mode, replaces the container with a production configuration using a disposable local password, then checks SQLite, authentication, absence of Google jobs and media across a restart. No live Google access is tested.
 
 ## Prepare Render
 

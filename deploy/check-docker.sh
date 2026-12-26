@@ -63,15 +63,15 @@ while (true) {
 }
 console.log('Guest access, HEIC and video processing passed.');
 JS
+password=$(openssl rand -hex 20)
+setting=$(printf '%s' "$password" | docker exec --user node -i "$container" node dist/server/set-password.js)
 docker stop -t 30 "$container" >/dev/null
 docker rm "$container" >/dev/null
 container=
-# The production worker queues local originals. No OAuth grant is stored, so no remote API is called.
-start -e APP_URL=https://example.com -e GOOGLE_REDIRECT_URI=https://example.com/api/auth/google/callback \
-  -e GOOGLE_CLIENT_ID=stub -e GOOGLE_CLIENT_SECRET=stub -e ADMIN_EMAILS=test@example.com \
-  -e TOKEN_ENCRYPTION_KEY="$(openssl rand -base64 32)"
+# A local production server must retain every original without Drive credentials.
+start -e APP_URL=https://example.com -e "$setting"
 snapshot() {
-  docker exec --user node -i "$container" node --input-type=module <<'JS'
+  docker exec --user node -i "$container" node --input-type=module - "$password" <<'JS'
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
@@ -80,8 +80,17 @@ const dir = '/data/wedding';
 const db = new DatabaseSync(dir+'/wedding.sqlite',{readOnly:true});
 assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
 const jobs = db.prepare("SELECT id,kind FROM jobs WHERE status='pending' ORDER BY id").all();
-assert.equal(jobs.filter(j=>j.kind==='archive').length,2);
-assert.equal(jobs.filter(j=>j.kind==='sheet').length,1);
+assert.equal(jobs.filter(j=>j.kind==='archive').length,0);
+assert.equal(jobs.filter(j=>j.kind==='sheet').length,0);
+const url = 'http://127.0.0.1:10000/api/';
+const login = await fetch(url+'auth/password',{method:'POST',
+  headers:{origin:'https://example.com','X-Admin-Request':'1','Content-Type':'application/json'},
+  body:JSON.stringify({password:process.argv[2]})});
+assert.equal(login.status,204);
+const cookie = login.headers.get('set-cookie').split(';')[0];
+const info = await (await fetch(url+'admin/transfer',{headers:{cookie}})).json();
+assert.equal(info.state,'idle');
+assert.equal(info.files,2);
 const rows = db.prepare("SELECT * FROM media WHERE processing_status='ready' ORDER BY id").all();
 assert.equal(rows.length,2);
 const hash = createHash('sha256').update(JSON.stringify(jobs));
@@ -104,4 +113,4 @@ docker restart -t 30 "$container" >/dev/null
 wait_ready
 after=$(snapshot)
 test "$before" = "$after"
-echo 'SQLite, pending job IDs, originals, thumbnails and previews survived the restart.'
+echo 'SQLite, local authentication, originals, thumbnails and previews survived the restart.'

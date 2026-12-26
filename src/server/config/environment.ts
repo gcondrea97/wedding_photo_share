@@ -34,6 +34,7 @@ const environmentSchema = z.object({
   ADMIN_EMAILS: z.string().default('').transform((value) =>
     value.split(',').map((email) => email.trim().toLowerCase()).filter(Boolean),
   ).pipe(z.array(z.email())),
+  ADMIN_PASSWORD_HASH: z.preprocess(blankAsUndefined, z.string().regex(/^[a-f0-9]{32}:[a-f0-9]{64}$/).optional()),
   SESSION_SECRET: optionalText,
   TOKEN_ENCRYPTION_KEY: optionalText,
   MAX_PHOTO_MB: positiveInteger.default(30),
@@ -47,21 +48,18 @@ const environmentSchema = z.object({
   const required: Array<keyof typeof config> = [];
   if (config.NODE_ENV === 'production') {
     required.push('EVENT_TOKEN');
-    if (!config.ADMIN_EMAILS.length) {
-      context.addIssue({ code: 'custom', path: ['ADMIN_EMAILS'], message: 'Required' });
-    }
     if (!config.APP_URL.startsWith('https://')) {
       context.addIssue({ code: 'custom', path: ['APP_URL'], message: 'HTTPS required' });
     }
-    if (config.STORAGE_PROVIDER !== 'google') {
-      context.addIssue({ code: 'custom', path: ['STORAGE_PROVIDER'], message: 'Use google in production' });
-    }
+    if (config.STORAGE_PROVIDER === 'local') required.push('ADMIN_PASSWORD_HASH', 'WEDDING_DATE');
   }
-  if (config.NODE_ENV === 'production' || config.STORAGE_PROVIDER === 'google') {
+  if (config.STORAGE_PROVIDER === 'google' && config.ADMIN_PASSWORD_HASH) {
+    context.addIssue({ code: 'custom', path: ['STORAGE_PROVIDER'], message: 'Use local storage with password login' });
+  }
+  if (config.STORAGE_PROVIDER === 'google' || (config.ADMIN_PASSWORD_HASH &&
+      (config.GOOGLE_CLIENT_ID || config.GOOGLE_CLIENT_SECRET || config.GOOGLE_REDIRECT_URI))) {
     required.push('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI');
-  }
-  if (config.STORAGE_PROVIDER === 'google') {
-    if (!config.ADMIN_EMAILS.length && config.NODE_ENV !== 'production') {
+    if (!config.ADMIN_EMAILS.length) {
       context.addIssue({ code: 'custom', path: ['ADMIN_EMAILS'], message: 'Drive owner required' });
     }
     const key = config.TOKEN_ENCRYPTION_KEY;

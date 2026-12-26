@@ -1,0 +1,8 @@
+[Unit]
+Description=Wedding media snapshot
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/srv/wedding/app/deploy/backup.sh

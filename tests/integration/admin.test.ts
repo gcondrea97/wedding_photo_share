@@ -1,3 +1,4 @@
+import { passwordHash } from '../../src/server/services/password.ts';
 import sharp from 'sharp';
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
@@ -224,4 +225,20 @@ test('admin retries transient failures without reprocessing rejected uploads', a
   expect(database.prepare('SELECT status,attempts FROM jobs ORDER BY id').all()).toEqual([
     { status: 'pending', attempts: 0 }, { status: 'failed', attempts: 1 }, { status: 'pending', attempts: 0 },
   ]);
+});
+
+test('Drive consent is bound to the local admin and cannot initiate a transfer', async () => {
+  using ctx = setup();
+  const { config, database } = ctx;
+  config.ADMIN_PASSWORD_HASH = await passwordHash('local test password');
+  config.ADMIN_EMAILS = [email];
+  const agent = request.agent(createApp({ config, database }));
+  const headers = { Origin:origin, 'X-Admin-Request':'1' };
+  await agent.post('/api/auth/password').set(headers).send({password:'local test password'}).expect(204);
+  const connect = await agent.post('/api/admin/drive/connect').set(headers).expect(200);
+  const state = new URL(connect.body.url).searchParams.get('state');
+  exchange.mockResolvedValue({ tokens:{ id_token:'test-id',refresh_token:'refresh',scope:driveScope } });
+  await agent.get(callback+'?code=test&state='+state).expect('Location','/admin');
+  await agent.get('/api/admin/session').expect(200,{local:true,email:'Administrator',driveConnected:true});
+  await agent.get('/api/admin/transfer').expect(200).expect(r=>{ expect(r.body.state).toBe('idle'); });
 });

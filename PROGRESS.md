@@ -2,10 +2,9 @@
 
 ## Current status
 
-- Phase 6 is underway. External acceptance checks are pending.
-- Completed 13 of 18 tasks. Milestone A is complete.
-- Tasks 11, 12 and 14 await the live checks below.
-- Task 17 has a Docker image definition, Render Blueprint and [deployment guide](DEPLOYMENT.md). Hosted deployment is pending.
+- 14 of 18 tasks complete under the revised home deployment plan. Tasks 11, 14, 17 and 18 have live acceptance checks outstanding.
+- The primary target is Ubuntu Server with Docker Compose and Cloudflare Tunnel. See [the installation guide](UBUNTU.md). Render is a legacy alternative for a different disk.
+- Local password login works independently of Google. Local collection retains originals, shows disk and backup status and exports private CSV. Never change the laptop storage provider to google.
 
 ## Completed tasks
 
@@ -26,13 +25,13 @@
 
 - Task 16 covered all 15 automated scenarios in the plan. Playwright now isolates browser storage and runs an integrated invitation, upload and moderation journey with only Google identity mocked. Regression tests also verify oriented HEIC previews, the exact video size limit and interrupted transfer recovery across a restart.
 
-## Task 11 in progress
+## Manual transfers and guestbook
 
-The first administrator can grant offline Drive access in a separate consent flow. The archive worker uses persisted Drive IDs, private folders, encrypted refresh credentials, independent retries, size and checksum checks, and cleanup gated on successful preview processing. Local mode keeps original files.
+- Task 11 supports optional Drive authorization, explicit start, pause at file boundaries, restart recovery, quota checks, integrity verification and subsequent syncs. Consent alone does not queue uploads. The live owner and destination checks are pending.
+- Task 12 uses local SQLite with CSV downloads and Drive reports. The automatic Sheets worker is confined to the legacy Google profile.
 
-## Tasks 12 and 14 in progress
+## Task 14 in progress
 
-- The Sheets worker syncs one literal-text row per submission and fills in original links after Drive verification. Fake Google clients exercise creation, retries, privacy and deduplication.
 - The admin QR panel supports PNG, SVG and an A5 print layout. Both image formats were decoded in tests. Chromium produced a single A5 test page. Print the permanent production sign and scan it on iPhone and Android before closing Task 14.
 
 ## Homepage redesign
@@ -41,22 +40,11 @@ The guest homepage now shows a central invitation and up to 12 recent gallery pr
 
 ## Latest test results
 
-- Task 17 passed the local Docker check with networking disabled. A HEIC and MP4 produced gallery previews. After container replacement and restart, SQLite integrity passed and the media digest and pending job IDs matched (two archive jobs and one Sheets job). The Render Blueprint passed schema validation. Live deployment and Google refresh remain unverified.
+- Production build, typecheck, lint, Compose configuration with temporary empty env files and systemd schedule parsing passed.
+- 41 unit and integration tests passed. These include 50 concurrent sessions resuming small HEIC submissions, simulated private Drive transfers, local login, quota and pause checks, and incremental SQLite/media restore on a separate temporary filesystem.
+- 14 Chromium tests passed with one worker and a 75-second limit. A first run while Docker was building exceeded 30 seconds in the gallery layout test.
+- The network-isolated Docker check uploaded HEIC and MP4, replaced the container, logged in with a local password, and compared SQLite integrity and media checksums after restart. No Google jobs were generated.
 
-- Lint, typecheck and production build passed.
-- All 35 unit and integration tests passed, including simulated Drive consent, lost response recovery, metadata mismatches, private folder checks and cleanup.
-- All 13 Chromium tests passed, including live homepage updates, viewing media, gallery pause, and layout checks from 320 to 1440 pixels.
+## Outstanding issues and next step
 
-## Outstanding issues
-
-Live Google sign-in, Drive quota, archival and Sheets synchronization are unverified. The environment lacks app OAuth credentials and owner consent. Follow the administrator sign-in instructions in README.md with a configured OAuth client and real test accounts. The couple portrait is illustrative. Replace public/wedding-garden.webp with the chosen portrait before launch.
-
-## Required external configuration
-
-- Wedding names and date in the deployed environment
-- Google Cloud OAuth credentials, callback URL, administrator emails and Google Drive connection
-- Render hosting and production URL
-
-## Next implementation step
-
-After Google consent, run `npm run verify:drive` and the Task 11 live acceptance check in README.md before checking it off in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Verify the Sheets export and physical QR sign using README.md. For Task 17, review hosting costs and deploy the reviewed work branch with a fresh disk. Verify the live restart and Google refresh checks in [DEPLOYMENT.md](DEPLOYMENT.md) before marking it complete.
+Deploy the reviewed branch on the laptop, set the private event details and password, mount the external disk and test the backup timer and recovery. Confirm HTTPS through the permanent tunnel and scan a physical QR using real phones. Rehearse on actual hardware with large videos, slow connections, reboot and power interruptions. Authorize the real Drive account only when ready for a copy. Verify a second transfer against the private destination. No hosted deployment, physical disk or real Google access was exercised here.

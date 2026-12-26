@@ -66,3 +66,10 @@
   .wedding-sign h3 { font-size: 21pt; }
   .wedding-sign img { width: 65mm; height: 65mm; }
 }
+.password-login { max-width: 22rem; margin: auto; }
+.password-login input { display: block; width: 100%; margin-top: 10px; padding: 14px; border: 1px solid #87acc9; border-radius: 12px; }
+.local-transfer { background: var(--blue-wash); border-radius: 20px; padding: clamp(16px, 4vw, 32px); margin-block: 20px; }
+.local-transfer progress { display: block; width: 100%; margin-top: 14px; accent-color: #35678c; }
+.local-transfer [role=alert] { color: #8d3b20; }
+.transfer-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.transfer-actions .button { margin: 0; }
