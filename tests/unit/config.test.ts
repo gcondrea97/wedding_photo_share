@@ -31,3 +31,8 @@ test('Google sign-in requires a callback on the configured application origin', 
     .toThrow(/GOOGLE_REDIRECT_URI/);
   expect(() => loadConfig({ NODE_ENV: 'production' })).toThrow(/ADMIN_EMAILS.*APP_URL/);
 });
+
+test('Drive needs an owner and a valid encryption key', () => {
+  expect(() => loadConfig({ STORAGE_PROVIDER: 'google', TOKEN_ENCRYPTION_KEY: 'short' }))
+    .toThrow(/ADMIN_EMAILS.*TOKEN_ENCRYPTION_KEY/);
+});

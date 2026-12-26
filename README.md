@@ -39,4 +39,23 @@ Open `/admin` directly. Guest invitations and event closing dates do not control
 2. In your private environment set `APP_URL` to the browser origin, `GOOGLE_REDIRECT_URI` to that origin followed by `/api/auth/google/callback`, and set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and comma-separated `ADMIN_EMAILS`. Production requires HTTPS. Restart the server.
 3. At `/admin`, sign in with an allowed verified account, check the displayed email, then sign out and reload. Repeat with a different Google test account outside the allowlist to confirm rejection.
 
-Login only requests OpenID and email. No Google tokens are stored. Sessions expire after 12 hours. Send authenticated mutations from the configured origin with `X-Admin-Request: 1`. Never commit credentials or session data.
+Login only requests OpenID and email. Only the separate Drive consent flow stores an encrypted refresh token. Sessions expire after 12 hours. Send authenticated mutations from the configured origin with `X-Admin-Request: 1`. Never commit credentials or session data.
+
+## Private Drive archive
+
+1. Complete administrator sign-in setup above, enable Google Drive API for the same project and add the `https://www.googleapis.com/auth/drive.file` scope to the consent configuration. Only the **first** address in `ADMIN_EMAILS` can authorize the archive. Keep that owner stable.
+2. Generate a secret with `openssl rand -base64 32`. Put the result in `TOKEN_ENCRYPTION_KEY` in your private environment. Back it up separately from SQLite. The key protects the offline refresh token using AES-256-GCM. Changing the key requires reauthorization.
+3. Set `STORAGE_PROVIDER=google`. Use a separate, empty `DATA_DIRECTORY` for rehearsal. Switching an existing directory to Google queues its pending originals, including local test uploads.
+4. Leave `GOOGLE_DRIVE_FOLDER_ID` blank to create a private **Wedding Memories** folder in the owner's My Drive. Alternatively supply the ID of an existing private folder owned by this account and already authorized for this OAuth app. A folder ID alone does not grant access under `drive.file`. The app remembers the destination in SQLite and refuses a different destination or a shared folder.
+5. Restart the server, sign in at `/admin`, select **Conectează Google Drive** and approve offline access as the owner. The worker creates **Photos** and **Videos**. The authorization status confirms saved consent only. Check the actual folders before relying on the archive. External OAuth apps in Google testing mode may need reauthorization after seven days.
+
+### Live acceptance check for Task 11
+
+Upload a disposable photo and short clip using a test invitation. Check the correct private folders, download both originals and compare their SHA-256 hashes with the source files. Interrupt connectivity during a third upload to Drive, then restore it and restart the server. Confirm that only one copy appears and its bytes match. Check that the gallery still works after cleanup.
+
+Archive jobs are durable and retry with exponential delays from five seconds up to one hour. The server verifies size and the available SHA-256 or MD5 checksum. Local originals are removed only once both archival and preview creation succeed. A failed preview retains its original. Use one server process per data directory. Inspect pending work with the following read-only query on the configured wedding.sqlite file.
+
+```sql
+SELECT status, attempts, next_attempt_at, last_error FROM jobs
+WHERE kind = 'archive' AND status <> 'completed';
+```

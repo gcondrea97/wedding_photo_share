@@ -5,6 +5,9 @@ export function AdminPage() {
   const [params] = useSearchParams();
   const [status, setStatus] = useState<'loading' | 'setup' | 'login' | 'active' | 'error'>('loading');
   const [email, setEmail] = useState('');
+  const [driveConnected, setDriveConnected] = useState<boolean>();
+  const [driveError, setDriveError] = useState(params.has('error'));
+  const [connecting, setConnecting] = useState(false);
   const [logoutFailed, setLogoutFailed] = useState(false);
 
   useEffect(() => {
@@ -17,6 +20,7 @@ export function AdminPage() {
         if (response.status === 401) setStatus(data.configured ? 'login' : 'setup');
         else if (response.ok && data.email) {
           setEmail(data.email);
+          setDriveConnected(data.driveConnected);
           setStatus('active');
         } else setStatus('error');
       } catch {
@@ -26,6 +30,19 @@ export function AdminPage() {
     void checkSession();
     return () => controller.abort();
   }, []);
+
+  async function connectDrive() {
+    setConnecting(true);
+    try {
+      const response = await fetch('/api/admin/drive/connect', { method: 'POST', headers: { 'X-Admin-Request': '1' } });
+      if (!response.ok) throw new Error();
+      const { url } = await response.json();
+      window.location.assign(url);
+    } catch {
+      setDriveError(true);
+      setConnecting(false);
+    }
+  }
 
   async function logout() {
     try {
@@ -55,6 +72,14 @@ export function AdminPage() {
       </>}
       {status === 'active' && <>
         <p className="break-all">Cont conectat<br />{email}</p>
+        {driveConnected !== undefined && <div>
+          <p>{driveConnected ? 'Accesul la Google Drive a fost autorizat.'
+            : 'Conectează Google Drive pentru a salva fotografiile și clipurile originale într-un dosar privat.'}</p>
+          {driveError && <p role="alert">Conectarea nu a reușit. Alege contul autorizat pentru arhivare.</p>}
+          <button className="button" disabled={connecting} onClick={connectDrive}>
+            {driveConnected ? 'Reconectează Google Drive' : 'Conectează Google Drive'}
+          </button>
+        </div>}
         {logoutFailed && <p>Deconectarea nu a reușit. Încearcă din nou.</p>}
         <button className="button" onClick={logout}>Deconectare</button>
       </>}

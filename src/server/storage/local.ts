@@ -17,11 +17,9 @@ class ResumableFileStore extends FileStore {
   }
 }
 
-export function createLocalStorage(directory: string) {
+export function originalFiles(directory: string) {
   const uploadDirectory = join(directory, 'uploads');
-  const uploads = new ResumableFileStore({ directory: uploadDirectory });
   return {
-    uploads,
     originalPath: (id: string) => join(uploadDirectory, id),
     async readFormat(id: string) {
       const file = await open(join(uploadDirectory, id), 'r');
@@ -34,6 +32,13 @@ export function createLocalStorage(directory: string) {
         await file.close();
       }
     },
+  };
+}
+
+export function createLocalStorage(directory: string) {
+  return {
+    ...originalFiles(directory),
+    uploads: new ResumableFileStore({ directory: join(directory, 'uploads') }),
   };
 }
 

@@ -238,6 +238,7 @@ After validating the invitation, establish a secure guest session and redirect t
 | GET | `/api/auth/google` | Start administrator login |
 | GET | `/api/auth/google/callback` | Complete Google OAuth |
 | GET | `/api/admin/session` | Read authenticated administrator email |
+| POST | `/api/admin/drive/connect` | Start owner-only offline Drive consent |
 | POST | `/api/auth/logout` | End administrator session |
 | GET | `/api/admin/stats` | Upload and storage statistics |
 | GET | `/api/admin/media` | List all media |

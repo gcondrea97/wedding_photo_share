@@ -56,6 +56,15 @@ const environmentSchema = z.object({
   if (config.NODE_ENV === 'production' || config.STORAGE_PROVIDER === 'google') {
     required.push('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI');
   }
+  if (config.STORAGE_PROVIDER === 'google') {
+    if (!config.ADMIN_EMAILS.length && config.NODE_ENV !== 'production') {
+      context.addIssue({ code: 'custom', path: ['ADMIN_EMAILS'], message: 'Drive owner required' });
+    }
+    const key = config.TOKEN_ENCRYPTION_KEY;
+    if (!key || Buffer.from(key, 'base64').length !== 32 || Buffer.from(key, 'base64').toString('base64') !== key) {
+      context.addIssue({ code: 'custom', path: ['TOKEN_ENCRYPTION_KEY'], message: 'Expected 32 base64-encoded bytes' });
+    }
+  }
   if (config.GOOGLE_REDIRECT_URI &&
       config.GOOGLE_REDIRECT_URI !== new URL('/api/auth/google/callback', config.APP_URL).href) {
     context.addIssue({ code: 'custom', path: ['GOOGLE_REDIRECT_URI'], message: 'Invalid callback URL' });

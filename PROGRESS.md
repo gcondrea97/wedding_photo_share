@@ -4,7 +4,7 @@
 
 - Current phase is 4.
 - Completed 10 of 18 tasks. Milestone A is complete.
-- Next task is 11, Google Drive storage.
+- Task 11 is implemented locally and awaits real Drive verification.
 - Deployment is pending.
 
 ## Completed tasks
@@ -20,6 +20,10 @@
 - Task 09 added private standalone messages with optional names, shared note fields for media submissions, and a Romanian confirmation screen. Pausing media uploads still allows standalone messages.
 - Task 10 added the Romanian admin entry page, Google authorization code flow with PKCE and one-time state, verified email allowlisting, independent SQLite sessions, CSRF checks and logout. Google responses were simulated in tests.
 
+## Task 11 in progress
+
+The first administrator can grant offline Drive access in a separate consent flow. The archive worker uses persisted Drive IDs, private folders, encrypted refresh credentials, independent retries, size and checksum checks, and cleanup gated on successful preview processing. Local mode keeps original files.
+
 ## Homepage redesign
 
 The guest homepage now shows a central invitation and up to 12 recent gallery previews. It uses the gallery viewer and the same 15-second polling interval while visible. On small screens or with fewer than four items, the invitation comes first and the album follows. No sample gallery items are included in the app.
@@ -27,12 +31,12 @@ The guest homepage now shows a central invitation and up to 12 recent gallery pr
 ## Latest test results
 
 - Lint, typecheck and production build passed.
-- All 16 unit and integration tests passed, including authorization, expiration, logout, state handling, secure cookies and guest privacy.
+- All 21 unit and integration tests passed, including simulated Drive consent, lost response recovery, metadata mismatches, private folder checks and cleanup.
 - All 11 Chromium tests passed, including live homepage updates, viewing media, gallery pause, and layout checks from 320 to 1440 pixels.
 
 ## Outstanding issues
 
-Live Google sign-in is unverified. Follow the administrator sign-in instructions in README.md with a configured OAuth client and real test accounts. The couple portrait is illustrative. Replace public/wedding-garden.webp with the chosen portrait before launch.
+Live Google sign-in and Drive transfers are unverified. The environment lacks app OAuth credentials and owner consent. Follow the administrator sign-in instructions in README.md with a configured OAuth client and real test accounts. The couple portrait is illustrative. Replace public/wedding-garden.webp with the chosen portrait before launch.
 
 ## Required external configuration
 
@@ -42,4 +46,4 @@ Live Google sign-in is unverified. Follow the administrator sign-in instructions
 
 ## Next implementation step
 
-Task 11 from [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) adds private Google Drive storage. Verify archival against a real folder before marking it complete.
+Run the Task 11 live acceptance check in README.md before checking it off in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Task 12 will add Google Sheets guestbook export.

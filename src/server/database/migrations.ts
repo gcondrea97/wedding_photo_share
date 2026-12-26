@@ -123,4 +123,18 @@ export const migrations = [
       CREATE INDEX admin_session_expiration ON admin_sessions(expires_at);
     `,
   },
+  {
+    version: 7,
+    sql: `
+      ALTER TABLE admin_login_attempts ADD COLUMN drive_session TEXT;
+      CREATE TABLE drive_folders (
+        name TEXT PRIMARY KEY NOT NULL,
+        drive_id TEXT NOT NULL UNIQUE,
+        confirmed INTEGER NOT NULL DEFAULT 0
+      ) STRICT;
+      CREATE UNIQUE INDEX jobs_one_archive_per_media ON jobs(media_id) WHERE kind = 'archive';
+      CREATE INDEX media_cleanup ON media(archive_status, processing_status);
+      ALTER TABLE media ADD COLUMN original_removed INTEGER NOT NULL DEFAULT 0;
+    `,
+  },
 ] as const;

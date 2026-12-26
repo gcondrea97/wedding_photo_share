@@ -1,3 +1,4 @@
+import { queueArchive } from '../workers/archive-worker.ts';
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { ERRORS, Server } from '@tus/server';
@@ -74,6 +75,7 @@ export function createUploadRoutes(
           INSERT INTO jobs (id, kind, media_id, next_attempt_at) VALUES (?, 'preview', ?, ?)
           ON CONFLICT DO NOTHING
         `).run(slot.id, slot.id, clock().toISOString());
+        if (config.STORAGE_PROVIDER === 'google') queueArchive(database, slot.id);
         database.prepare("UPDATE upload_sessions SET status = 'received' WHERE id = ?").run(slot.id);
         database.exec('COMMIT');
       } catch (error) {
@@ -206,6 +208,14 @@ export function createUploadRoutes(
       request.get('upload-defer-length') || request.get('content-type') || request.get('transfer-encoding') ||
       Number(request.get('content-length') ?? 0) !== 0)) {
       response.status(400).end();
+      return;
+    }
+    // A retry after cleanup must never recreate or overwrite a completed original.
+    if (slot.status === 'received') {
+      const size = String(slot.expected_size_bytes);
+      response.set({ 'Upload-Offset': size, 'Upload-Length': size, 'Cache-Control': 'no-store' });
+      if (creation) response.set('Location', uploadPath + '/' + slot.id);
+      response.status(creation ? 201 : request.method === 'HEAD' ? 200 : 409).end();
       return;
     }
     if (request.method !== 'PATCH') {

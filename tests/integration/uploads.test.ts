@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,11 +11,16 @@ import { openDatabase } from '../../src/server/database/index.ts';
 const sample = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aLuoAAAAASUVORK5CYII=', 'base64');
 const tus = { 'Tus-Resumable': '1.0.0' };
 
-test('resumes interrupted tus transfers and registers each verified original once', async () => {
+test.each(['local', 'google'])('resumes tus transfers and registers each verified original once (%s)', async (provider) => {
   const directory = mkdtempSync(join(tmpdir(), 'wedding-uploads-'));
   try {
     using database = openDatabase(directory);
-    const config = loadConfig({ NODE_ENV: 'test', EVENT_TOKEN: 'test-invitation', DATA_DIRECTORY: directory });
+    const config = loadConfig({
+      NODE_ENV: 'test', EVENT_TOKEN: 'test-invitation', DATA_DIRECTORY: directory, STORAGE_PROVIDER: provider,
+      ADMIN_EMAILS: 'owner@example.com', GOOGLE_CLIENT_ID: 'test', GOOGLE_CLIENT_SECRET: 'test',
+      GOOGLE_REDIRECT_URI: 'http://localhost:5173/api/auth/google/callback',
+      TOKEN_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+    });
     const app = createApp({ database, config });
     const guest = request.agent(app);
     const otherGuest = request.agent(app);
@@ -43,6 +48,8 @@ test('resumes interrupted tus transfers and registers each verified original onc
     await guest.head(first).set(tus).expect(200).expect('Upload-Offset', '20');
     await patch(first, 20, sample.subarray(20)).expect(204).expect('Upload-Offset', String(sample.length));
     await guest.get(first).expect(404);
+    await guest.head(first).set(tus).expect(200).expect('Upload-Offset', String(sample.length));
+    await patch(first, 0, sample).expect(409);
 
     const second = `/api/uploads/${files[1].id}`;
     await create(files[1].id).expect(201);
@@ -60,6 +67,8 @@ test('resumes interrupted tus transfers and registers each verified original onc
     `).all()).toEqual([{ message: 'Casă de piatră!' }]);
     expect(database.prepare('SELECT count(*) AS total FROM media').get()?.total).toBe(2);
     expect(database.prepare("SELECT count(*) AS total FROM jobs WHERE kind = 'preview'").get()?.total).toBe(2);
+    expect(database.prepare("SELECT count(*) AS total FROM jobs WHERE kind = 'archive'").get()?.total)
+      .toBe(provider === 'google' ? 2 : 0);
     expect(readFileSync(join(directory, 'uploads', files[0].id))).toEqual(sample);
   } finally {
     rmSync(directory, { recursive: true, force: true });

@@ -1,3 +1,4 @@
+import { startArchiveWorker } from './workers/archive-worker.ts';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.ts';
 import { loadConfig } from './config/environment.ts';
@@ -10,6 +11,7 @@ const clientDirectory = process.argv.includes('--serve-client')
   : undefined;
 const database = openDatabase(config.DATA_DIRECTORY);
 
+const stopArchive = startArchiveWorker(database, config);
 let stopWorker: (() => Promise<void>) | undefined;
 const server = createApp({ database, config, clientDirectory }).listen(config.PORT, '0.0.0.0', () => {
   stopWorker = startPreviewWorker(database, config);
@@ -17,7 +19,7 @@ const server = createApp({ database, config, clientDirectory }).listen(config.PO
 });
 
 function stopServer() {
-  const stopped = stopWorker?.();
+  const stopped = Promise.all([stopWorker?.(), stopArchive?.()]);
   server.close(() => {
     void Promise.resolve(stopped).finally(() => database.close());
   });
