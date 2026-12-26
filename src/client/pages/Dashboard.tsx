@@ -8,7 +8,7 @@ type Stats = {
   photos: number; videos: number; messages: number;
   closed: boolean; uploadsEnabled: boolean; galleryEnabled: boolean;
   coupleNames: string | null; weddingDate: string | null; hasInvitation: boolean; production: boolean;
-  jobs: { kind: string; pending: number; failed: number; retrying: number }[];
+  jobs: { kind: string; pending: number; failed: number; rejected: number; retrying: number }[];
 };
 type StorageInfo = { status: string; remaining?: number | null };
 type Entry = { id: string; name: string | null; createdAt: string };
@@ -161,7 +161,10 @@ export function Dashboard() {
       <Storage version={version} />
       {stats.jobs.length === 0 && <p>Nu sunt operațiuni în așteptare.</p>}
       {stats.jobs.map(job => <p key={job.kind}><strong>{jobs[job.kind] || job.kind}</strong> · {job.pending} în lucru
-        {' · '}{job.retrying} la reîncercare · {job.failed} eșuate</p>)}
+        {' · '}{job.retrying} la reîncercare · {job.failed} eșuate
+        {job.rejected > 0 && ` · ${job.rejected} fișiere incompatibile`}</p>)}
+      {stats.jobs.some(job => job.failed || job.retrying) &&
+        <button className="button" disabled={busy} onClick={() => patch('jobs/retry', {})}>Reîncearcă operațiunile</button>}
     </> : tab === 'qr' ? <Sign stats={stats} /> :
       <Collection key={tab} type={tab} version={version} patch={patch} busy={busy} />}
   </div>;

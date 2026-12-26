@@ -1,3 +1,6 @@
+import type { ErrorRequestHandler } from 'express';
+import type { manageUploads } from './services/recovery.ts';
+import { rateLimit } from './services/limits.ts';
 import { createAdminRoutes } from './routes/admin.ts';
 import express from 'express';
 import { join } from 'node:path';
@@ -9,6 +12,7 @@ export function createApp(options?: {
   database: DatabaseSync;
   config: AppConfig;
   clientDirectory?: string;
+  uploads?: ReturnType<typeof manageUploads>;
   clock?: () => Date;
 }) {
   const app = express();
@@ -19,8 +23,9 @@ export function createApp(options?: {
   });
 
   if (options) {
+    app.use('/api/auth/google', rateLimit(120, options.clock ?? (() => new Date())));
     app.use(createAdminRoutes(options.database, options.config, options.clock));
-    app.use(createGuestRoutes(options.database, options.config, options.clock));
+    app.use(createGuestRoutes(options.database, options.config, options.clock, options.uploads));
   }
 
   app.use('/api', (_request, response) => {
@@ -35,5 +40,14 @@ export function createApp(options?: {
     });
   }
 
+  // Never send parser/SDK exceptions (which can include payloads or URLs) to Express's default logger.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const safeError: ErrorRequestHandler = (error, _request, response, _next) => {
+    if (response.headersSent) { response.destroy(); return; }
+    const status = error?.code === 'ENOSPC' ? 507 : [400, 413, 415].includes(error?.status) ? error.status : 500;
+    if (status >= 500) console.error('Request could not be completed.');
+    response.status(status).json({ error: status < 500 ? 'invalid_request' : 'service_error' });
+  };
+  app.use(safeError);
   return app;
 }

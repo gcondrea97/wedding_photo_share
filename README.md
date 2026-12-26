@@ -77,3 +77,12 @@ In `/admin`, **Eveniment** shows counts, background work and storage. Use the re
 Set `APP_URL` to the permanent HTTPS origin and configure `EVENT_TOKEN`, `COUPLE_NAMES` and `WEDDING_DATE` before printing. **Cod QR** offers PNG, SVG and an A5 portrait sign. Development signs are marked as test copies. Keep the token and URL stable once printed. Anyone with the invitation link can enter the guest area during the event window.
 
 Print at actual size with browser headers and footers disabled. Scan the printed copy with iPhone and Android cameras, verify the wedding details, upload a disposable photo and check the gallery on a second device. Repeat after any production URL or token change.
+
+## Upload safety and recovery
+
+Run one application process per persistent disk. Keep `DATA_DIRECTORY` outside public assets and build output. The server creates new files under a private process umask. Vite excludes the configured data directory and SQLite files. Restrict permissions on existing disks separately. Configure any hosting proxy to omit invitation paths, OAuth query strings, cookies and request bodies from logs. The application's error handler emits fixed messages.
+
+- Guests sharing Wi-Fi have independent limits of 30 submission requests and 1,200 guest API requests per minute per session. Invitation requests have a separate ceiling of 1,200 per minute per source address. Counters are process-local. A 429 response includes the waiting time in seconds.
+- New batches reserve their full size, including incomplete unexpired slots. The disk check keeps 256 MiB free for system work and checks each write again. Google mode also counts unarchived media against remaining Drive capacity. If quota cannot be verified, new media registrations receive 503. If space is insufficient, they receive 507. Private text messages remain available. Existing accepted originals remain on disk until successful archival and preview creation.
+- At startup and every five minutes, the server checks pending sessions. It validates complete files and schedules missing processing before removing abandoned partial data. Successful chunks extend the session by 24 hours. An expired incomplete submission needs a new upload.
+- In **Administrare → Eveniment**, check pending, retrying, failed and incompatible files. After correcting a disk or Google service issue, **Reîncearcă operațiunile** reschedules transient preview failures and pending Drive or Sheets retries. Rejected formats remain excluded. Administrators retain access after guest closure.

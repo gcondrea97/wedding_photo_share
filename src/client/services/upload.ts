@@ -13,6 +13,9 @@ export async function registerSubmission(batch: Batch, signal: AbortSignal) {
     }),
     signal,
   });
+  if (response.status === 507) throw new Error('Nu mai este suficient spațiu. Păstrează fișierele și anunță mirii.');
+  if (response.status === 503) throw new Error('Nu putem verifica spațiul disponibil. Încearcă din nou în câteva minute.');
+  if (response.status === 429) throw new Error('Ai trimis multe cereri. Încearcă din nou peste un minut.');
   if (response.status === 403) throw new Error('Încărcările sunt momentan oprite.');
   if (response.status === 401 || response.status === 410) throw new Error('Accesul prin invitație nu mai este disponibil.');
   if (response.status === 422) throw new Error('Un fișier nu respectă formatul sau limita de dimensiune.');

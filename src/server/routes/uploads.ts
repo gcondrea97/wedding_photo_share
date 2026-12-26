@@ -1,5 +1,6 @@
 import { queueSheet } from '../workers/sheet-worker.ts';
-import { queueArchive } from '../workers/archive-worker.ts';
+import { driveSpace, fits, freeDisk } from '../services/capacity.ts';
+import { rateLimit } from '../services/limits.ts';
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { ERRORS, Server } from '@tus/server';
@@ -8,7 +9,7 @@ import type { Request, RequestHandler } from 'express';
 import { z } from 'zod';
 import { detectMediaKind } from '../../shared/media.ts';
 import { guestMessageLimit, guestNameLimit } from '../../shared/submission.ts';
-import { createLocalStorage } from '../storage/local.ts';
+import type { manageUploads, UploadSlot } from '../services/recovery.ts';
 import type { AppConfig } from '../services/event.ts';
 
 const uploadPath = '/api/uploads';
@@ -28,66 +29,17 @@ const submissionSchema = z.object({
   return new Set(files.map(({ id }) => id)).size === files.length;
 });
 
-type UploadSlot = {
-  id: string;
-  submission_id: string;
-  guest_session_id: string;
-  expected_size_bytes: number;
-  expires_at: string;
-  original_name: string;
-  kind: 'photo' | 'video';
-  status: 'pending' | 'received' | 'rejected';
-};
-
 export function createUploadRoutes(
   database: DatabaseSync,
   config: AppConfig,
   requireGuest: RequestHandler,
   clock: () => Date,
+  manager: ReturnType<typeof manageUploads>,
 ) {
   const router = Router();
-  const storage = createLocalStorage(config.DATA_DIRECTORY);
-  const slotById = database.prepare('SELECT * FROM upload_sessions WHERE id = ?');
-  const getSlot = (id: string) => slotById.get(id) as UploadSlot | undefined;
+  const { storage, active: writing, getSlot, finish } = manager;
   const activeTransfers = new Map<string, number>();
-  const finalizations = new Map<string, Promise<string>>();
   const sizeLimits = { photo: config.MAX_PHOTO_MB * 1_000_000, video: config.MAX_VIDEO_MB * 1_000_000 };
-
-  function finish(slot: UploadSlot) {
-    const existing = finalizations.get(slot.id);
-    if (existing) return existing;
-    const completion = (async () => {
-      const current = getSlot(slot.id);
-      if (current?.status !== 'pending') return current?.status ?? 'rejected';
-      const format = await storage.readFormat(slot.id);
-      if (!format || detectMediaKind(format) !== slot.kind) {
-        database.prepare("UPDATE upload_sessions SET status = 'rejected' WHERE id = ?").run(slot.id);
-        await storage.uploads.remove(slot.id);
-        return 'rejected';
-      }
-      // Use the slot ID as the media ID so recovery cannot register two copies.
-      database.exec('BEGIN');
-      try {
-        database.prepare(`
-          INSERT INTO media (id, submission_id, original_name, kind, size_bytes, created_at)
-          VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING
-        `).run(slot.id, slot.submission_id, slot.original_name, slot.kind, slot.expected_size_bytes, clock().toISOString());
-        database.prepare(`
-          INSERT INTO jobs (id, kind, media_id, next_attempt_at) VALUES (?, 'preview', ?, ?)
-          ON CONFLICT DO NOTHING
-        `).run(slot.id, slot.id, clock().toISOString());
-        if (config.STORAGE_PROVIDER === 'google') queueArchive(database, slot.id);
-        database.prepare("UPDATE upload_sessions SET status = 'received' WHERE id = ?").run(slot.id);
-        database.exec('COMMIT');
-      } catch (error) {
-        database.exec('ROLLBACK');
-        throw error;
-      }
-      return 'received';
-    })().finally(() => finalizations.delete(slot.id));
-    finalizations.set(slot.id, completion);
-    return completion;
-  }
 
   const server = new Server({
     path: uploadPath,
@@ -114,7 +66,7 @@ export function createUploadRoutes(
     next();
   };
 
-  router.post('/api/submissions', requireGuest, json({ limit: '128kb' }), (request, response) => {
+  router.post('/api/submissions', requireGuest, rateLimit(30, clock), json({ limit: '128kb' }), async (request, response) => {
     const parsed = submissionSchema.safeParse(request.body);
     if (!parsed.success) {
       response.status(400).json({ error: 'invalid_submission' });
@@ -125,9 +77,24 @@ export function createUploadRoutes(
       response.status(403).json({ error: 'uploads_paused' });
       return;
     }
+    const files = input.files.map((file) => ({ ...file, kind: detectMediaKind(file.type, file.name) }));
+    if (files.some((file) => !file.kind || file.size > sizeLimits[file.kind])) {
+      response.status(422).json({ error: 'invalid_file' });
+      return;
+    }
     const owner = String(response.locals.guestSessionId);
     const signature = createHash('sha256').update(JSON.stringify(input)).digest('hex');
-    const previous = database.prepare('SELECT guest_session_id, request_hash FROM submissions WHERE id = ?').get(input.id);
+    const findPrevious = () => database.prepare('SELECT guest_session_id, request_hash FROM submissions WHERE id = ?').get(input.id);
+    let remaining = Infinity;
+    if (input.files.length && config.STORAGE_PROVIDER === 'google' && !findPrevious()) {
+      try {
+        remaining = await driveSpace(database, config);
+      } catch {
+        response.status(503).json({ error: 'storage_unavailable' });
+        return;
+      }
+    }
+    const previous = findPrevious();
     if (previous) {
       if (previous.guest_session_id !== owner || previous.request_hash !== signature) {
         response.status(409).json({ error: 'submission_conflict' });
@@ -136,16 +103,16 @@ export function createUploadRoutes(
       response.json({ id: input.id });
       return;
     }
-    const files = input.files.map((file) => ({ ...file, kind: detectMediaKind(file.type, file.name) }));
-    if (files.some((file) => !file.kind || file.size > sizeLimits[file.kind])) {
-      response.status(422).json({ error: 'invalid_file' });
-      return;
-    }
     if (files.some(({ id }) => getSlot(id))) {
       response.status(409).json({ error: 'submission_conflict' });
       return;
     }
     const now = clock();
+    const bytes = files.reduce((total, file) => total + file.size, 0);
+    if (bytes && !fits(database, bytes, freeDisk(config.DATA_DIRECTORY), remaining, now)) {
+      response.status(507).json({ error: 'insufficient_storage' });
+      return;
+    }
     database.exec('BEGIN');
     try {
       database.prepare(`
@@ -220,20 +187,31 @@ export function createUploadRoutes(
       response.status(creation ? 201 : request.method === 'HEAD' ? 200 : 409).end();
       return;
     }
-    if (request.method !== 'PATCH') {
+    if (request.method === 'HEAD') {
       await server.handle(request, response);
       return;
     }
     const owner = slot.guest_session_id;
     const active = activeTransfers.get(owner) ?? 0;
-    if (active >= 2) {
+    if (active >= 2 || writing.has(slot.id) || manager.recovering.has(slot.id)) {
       response.set('Retry-After', '1').status(429).end();
       return;
     }
+    const requestSize = Number(request.get('content-length') ?? slot.expected_size_bytes);
+    if (freeDisk(config.DATA_DIRECTORY) < Math.max(1, requestSize)) {
+      response.status(507).end();
+      return;
+    }
+    writing.add(slot.id);
     activeTransfers.set(owner, active + 1);
     try {
       await server.handle(request, response);
     } finally {
+      writing.delete(slot.id);
+      if (response.statusCode < 300 && request.method === 'PATCH') {
+        database.prepare("UPDATE upload_sessions SET expires_at=? WHERE id=? AND status='pending'")
+          .run(new Date(clock().getTime() + uploadLifetime).toISOString(), slot.id);
+      }
       const remaining = (activeTransfers.get(owner) ?? 1) - 1;
       if (remaining === 0) activeTransfers.delete(owner);
       else activeTransfers.set(owner, remaining);

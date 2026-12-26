@@ -1,3 +1,5 @@
+import { rateLimit } from '../services/limits.ts';
+import { manageUploads } from '../services/recovery.ts';
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { Router } from 'express';
@@ -15,7 +17,8 @@ function matchesInvitation(candidate: string, token: string) {
   return timingSafeEqual(hash(candidate), hash(token));
 }
 
-export function createGuestRoutes(database: DatabaseSync, config: AppConfig, clock = () => new Date()) {
+export function createGuestRoutes(database: DatabaseSync, config: AppConfig, clock = () => new Date(),
+  manager = manageUploads(database, config, clock)) {
   const router = Router();
   const token = config.EVENT_TOKEN;
   const sessionDigest = (value: string, key: string) =>
@@ -29,9 +32,9 @@ export function createGuestRoutes(database: DatabaseSync, config: AppConfig, clo
       .get(sessionDigest(cookie, token), clock().toISOString());
   }
 
-  router.get('/w/:eventToken', (request, response) => {
+  router.get('/w/:eventToken', rateLimit(1200, clock), (request, response) => {
     response.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
-    if (!token || !matchesInvitation(request.params.eventToken, token)) {
+    if (!token || typeof request.params.eventToken !== 'string' || !matchesInvitation(request.params.eventToken, token)) {
       response.status(404).type('text').send('Invitația nu este validă.');
       return;
     }
@@ -56,6 +59,7 @@ export function createGuestRoutes(database: DatabaseSync, config: AppConfig, clo
     response.redirect('/');
   });
 
+  const sessionLimit = rateLimit(1200, clock);
   const requireGuest: RequestHandler = (request, response, next) => {
     response.set('Cache-Control', 'no-store');
     const session = findSession(request);
@@ -71,14 +75,14 @@ export function createGuestRoutes(database: DatabaseSync, config: AppConfig, clo
     response.locals.guestSessionId = session.id;
     response.locals.uploadsEnabled = event.uploadsEnabled;
     response.locals.galleryEnabled = event.galleryEnabled;
-    next();
+    sessionLimit(request, response, next);
   };
 
   router.get('/api/event', requireGuest, (_request, response) => {
     response.json(getEvent());
   });
 
-  router.use(createUploadRoutes(database, config, requireGuest, clock));
+  router.use(createUploadRoutes(database, config, requireGuest, clock, manager));
   router.use(createGalleryRoutes(database, config, requireGuest));
 
   return router;

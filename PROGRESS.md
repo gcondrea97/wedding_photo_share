@@ -2,8 +2,8 @@
 
 ## Current status
 
-- Phases 4 and 5 are implemented locally. External acceptance checks are pending.
-- Completed 11 of 18 tasks. Milestone A is complete.
+- Phase 6 is underway. External acceptance checks are pending.
+- Completed 12 of 18 tasks. Milestone A is complete.
 - Tasks 11, 12 and 14 await the live checks below.
 - Deployment is pending.
 
@@ -22,6 +22,8 @@
 
 - Task 13 added the protected Romanian dashboard, event controls, Drive storage and job summaries, paginated private messages, and media moderation. Hidden files stay available to administrators.
 
+- Task 15 added per-session request limits, disk and Drive admission checks, private file protections, safe request errors, tighter processing limits, automated restart recovery, 24-hour cleanup and administrator retries.
+
 ## Task 11 in progress
 
 The first administrator can grant offline Drive access in a separate consent flow. The archive worker uses persisted Drive IDs, private folders, encrypted refresh credentials, independent retries, size and checksum checks, and cleanup gated on successful preview processing. Local mode keeps original files.
@@ -38,7 +40,7 @@ The guest homepage now shows a central invitation and up to 12 recent gallery pr
 ## Latest test results
 
 - Lint, typecheck and production build passed.
-- All 25 unit and integration tests passed, including simulated Drive consent, lost response recovery, metadata mismatches, private folder checks and cleanup.
+- All 33 unit and integration tests passed on rerun with the original timeouts, including simulated Drive consent, lost response recovery, metadata mismatches, private folder checks and cleanup.
 - All 12 Chromium tests passed, including live homepage updates, viewing media, gallery pause, and layout checks from 320 to 1440 pixels.
 
 ## Outstanding issues
@@ -53,4 +55,4 @@ Live Google sign-in, Drive quota, archival and Sheets synchronization are unveri
 
 ## Next implementation step
 
-After Google consent, run `npm run verify:drive` and the Task 11 live acceptance check in README.md before checking it off in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Verify the Sheets export and physical QR sign using README.md. Task 15 covers security and recovery.
+After Google consent, run `npm run verify:drive` and the Task 11 live acceptance check in README.md before checking it off in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Verify the Sheets export and physical QR sign using README.md. Task 16 is the next development step. Audit the automated coverage against the plan and fill any gaps.

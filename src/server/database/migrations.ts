@@ -147,4 +147,11 @@ export const migrations = [
       ) STRICT;
     `,
   },
+  {
+    version: 9,
+    sql: `
+      ALTER TABLE upload_sessions ADD COLUMN cleaned INTEGER NOT NULL DEFAULT 0;
+      CREATE INDEX pending_uploads ON upload_sessions(expires_at) WHERE status='pending';
+    `,
+  },
 ] as const;

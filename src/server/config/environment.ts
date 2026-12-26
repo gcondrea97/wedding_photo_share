@@ -1,4 +1,4 @@
-import { resolve } from 'node:path';
+import { resolve, sep } from 'node:path';
 import { z } from 'zod';
 
 const blankAsUndefined = (value: unknown) =>
@@ -40,6 +40,10 @@ const environmentSchema = z.object({
   MAX_VIDEO_MB: positiveInteger.default(200),
   MAX_VIDEO_SECONDS: positiveInteger.default(60),
 }).superRefine((config, context) => {
+  if (['public', 'dist'].some(directory => config.DATA_DIRECTORY === resolve(directory)
+    || config.DATA_DIRECTORY.startsWith(resolve(directory) + sep))) {
+    context.addIssue({ code: 'custom', path: ['DATA_DIRECTORY'], message: 'Keep private storage outside web assets' });
+  }
   const required: Array<keyof typeof config> = [];
   if (config.NODE_ENV === 'production') {
     required.push('EVENT_TOKEN');

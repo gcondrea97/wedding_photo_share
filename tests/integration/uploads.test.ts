@@ -1,9 +1,10 @@
+import * as capacity from '../../src/server/services/capacity.ts';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import request from 'supertest';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { createApp } from '../../src/server/app.ts';
 import { loadConfig } from '../../src/server/config/environment.ts';
 import { openDatabase } from '../../src/server/database/index.ts';
@@ -21,6 +22,7 @@ test.each(['local', 'google'])('resumes tus transfers and registers each verifie
       GOOGLE_REDIRECT_URI: 'http://localhost:5173/api/auth/google/callback',
       TOKEN_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
     });
+    if (provider === 'google') vi.spyOn(capacity, 'driveSpace').mockResolvedValue(1_000_000_000);
     const app = createApp({ database, config });
     const guest = request.agent(app);
     const otherGuest = request.agent(app);
@@ -71,6 +73,7 @@ test.each(['local', 'google'])('resumes tus transfers and registers each verifie
       .toBe(provider === 'google' ? 2 : 0);
     expect(readFileSync(join(directory, 'uploads', files[0].id))).toEqual(sample);
   } finally {
+    vi.restoreAllMocks();
     rmSync(directory, { recursive: true, force: true });
   }
 });

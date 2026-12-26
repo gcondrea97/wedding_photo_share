@@ -206,3 +206,22 @@ test('both QR formats decode to the configured invitation, independent of reques
   ctx.config.EVENT_TOKEN = undefined;
   await ctx.agent.get('/api/admin/qr').expect(409);
 });
+
+test('admin retries transient failures without reprocessing rejected uploads', async () => {
+  using ctx = setup();
+  const { agent, database } = ctx;
+  database.exec(`INSERT INTO submissions(id, created_at) VALUES ('s','now');
+    INSERT INTO media(id, submission_id, kind, size_bytes, original_name, created_at, processing_status) VALUES
+      ('a','s','photo',5,'a.png','now','failed'), ('b','s','photo',5,'b.png','now','rejected');
+    INSERT INTO jobs(id, kind, media_id, status, next_attempt_at, attempts) VALUES
+      ('a','preview','a','failed','now',3), ('b','preview','b','failed','now',1), ('c','archive','a','pending','later',4)`);
+  await agent.patch('/api/admin/jobs/retry').expect(401);
+  await agent.get(await ctx.start()).expect('Location', '/admin');
+  const stats = await agent.get('/api/admin/stats').expect(200);
+  expect(stats.body.jobs).toContainEqual(expect.objectContaining({ kind: 'preview', rejected: 1, failed: 1 }));
+  await agent.patch('/api/admin/jobs/retry').expect(403);
+  await agent.patch('/api/admin/jobs/retry').set('Origin', origin).set('X-Admin-Request', '1').expect(204);
+  expect(database.prepare('SELECT status,attempts FROM jobs ORDER BY id').all()).toEqual([
+    { status: 'pending', attempts: 0 }, { status: 'failed', attempts: 1 }, { status: 'pending', attempts: 0 },
+  ]);
+});

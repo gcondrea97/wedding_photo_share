@@ -6,6 +6,8 @@ import sharp from 'sharp';
 import type { LocalStorage } from '../storage/local.ts';
 
 const exec = promisify(execFile);
+sharp.concurrency(2);
+sharp.cache({ memory: 32, files: 0, items: 32 });
 const maxPixels = 40_000_000;
 const movInput = ['-protocol_whitelist', 'file', '-f', 'mov', '-enable_drefs', '0', '-use_absolute_path', '0'];
 
@@ -13,7 +15,7 @@ export class InvalidMedia extends Error {}
 
 async function run(command: string, args: string[], signal: AbortSignal, timeout: number) {
   try {
-    return await exec(command, args, { signal, timeout, maxBuffer: 512 * 1024 });
+    return await exec(command, args, { signal, timeout, killSignal: 'SIGKILL', maxBuffer: 512 * 1024 });
   } catch (error) {
     // Decoder messages can include file paths and uploaded metadata. Keep them out of logs.
     if (signal.aborted) throw signal.reason;
@@ -89,7 +91,7 @@ async function makeVideo(source: string, preview: string, thumbnail: string, lim
   if (await videoDuration(preview, signal, false) > limit + 0.1) throw new InvalidMedia('Video exceeds the duration limit.');
 
   await run('ffmpeg', [
-    '-nostdin', '-v', 'error', '-protocol_whitelist', 'file', '-i', preview,
+    '-nostdin', '-v', 'error', '-threads', '2', '-protocol_whitelist', 'file', '-i', preview,
     '-map', '0:V:0', '-map_metadata', '-1', '-frames:v', '1',
     '-vf', "scale='min(iw,480)':'min(ih,480)':force_original_aspect_ratio=decrease",
     '-c:v', 'libwebp', '-threads', '1', thumbnail,

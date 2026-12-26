@@ -246,6 +246,7 @@ After validating the invitation, establish a secure guest session and redirect t
 | GET | `/api/admin/media` | List all media |
 | GET | `/api/admin/messages` | Read private submissions |
 | PATCH | `/api/admin/media/:id` | Hide or restore media |
+| PATCH | `/api/admin/jobs/retry` | Retry transient processing or synchronization failures |
 | PATCH | `/api/admin/settings` | Manage event availability |
 | GET | `/api/admin/qr` | Generate QR code |
 
@@ -481,7 +482,7 @@ Complete the tasks in numerical order.
 
 ### Phase 6 — Reliability and deployment
 
-- [ ] **Task 15 — Security and recovery**
+- [x] **Task 15 — Security and recovery** (local tests with simulated Google capacity)
 
   - Add rate limiting suitable for guests sharing venue Wi-Fi.
   - Check available disk space and Drive capacity before accepting uploads.

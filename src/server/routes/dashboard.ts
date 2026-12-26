@@ -3,8 +3,7 @@ import { Router, json } from 'express';
 import QRCode from 'qrcode';
 import { z } from 'zod';
 import { readEvent, type AppConfig } from '../services/event.ts';
-import { driveClient } from '../storage/drive.ts';
-import { readToken } from '../storage/credentials.ts';
+import { driveSpace } from '../services/capacity.ts';
 import { servePreview } from './gallery.ts';
 
 const settings = z.strictObject({ uploadsEnabled: z.boolean().optional(), galleryEnabled: z.boolean().optional() })
@@ -22,7 +21,10 @@ export function dashboardRoutes(db: DatabaseSync, config: AppConfig, clock: () =
       count(*) FILTER(WHERE kind='video') videos,
       (SELECT count(*) FROM submissions WHERE message IS NOT NULL) messages FROM media`).get();
     const jobs = db.prepare(`SELECT kind, count(*) FILTER(WHERE status IN ('pending','running')) pending,
-      count(*) FILTER(WHERE status='failed') failed,
+      count(*) FILTER(WHERE status='failed' AND media_id IN
+        (SELECT id FROM media WHERE processing_status='rejected')) rejected,
+      count(*) FILTER(WHERE status='failed' AND media_id NOT IN
+        (SELECT id FROM media WHERE processing_status='rejected')) failed,
       count(*) FILTER(WHERE status='pending' AND attempts>0) retrying
       FROM jobs WHERE status!='completed' GROUP BY kind`).all();
     response.json({ ...totals, jobs, closed: event.closed, coupleNames: event.coupleNames, weddingDate: event.weddingDate,
@@ -35,12 +37,27 @@ export function dashboardRoutes(db: DatabaseSync, config: AppConfig, clock: () =
     const row = db.prepare('SELECT encrypted_refresh_token FROM google_credentials WHERE id=1').get();
     if (!row) return response.json({ status: 'unconnected' });
     try {
-      const client = driveClient(config, readToken(config, row.encrypted_refresh_token as Uint8Array));
-      const { data } = await client.about.get({ fields: 'storageQuota' }, { timeout: 10000 });
-      const { limit, usage } = data.storageQuota ?? {};
-      response.json({ status: 'connected', remaining: limit && usage ? Math.max(0, Number(limit) - Number(usage)) : null });
+      const remaining = await driveSpace(db, config);
+      response.json({ status: 'connected', remaining: Number.isFinite(remaining) ? remaining : null });
     } catch {
       response.status(503).json({ error: 'quota_unavailable' });
+    }
+  });
+
+  router.patch('/jobs/retry', (_request, response) => {
+    db.exec('BEGIN');
+    try {
+      db.prepare(`UPDATE jobs SET status='pending', attempts=0, next_attempt_at=?, last_error=NULL
+        WHERE (kind='preview' AND status='failed' AND media_id IN
+          (SELECT id FROM media WHERE processing_status='failed' AND original_removed=0))
+        OR (kind IN ('archive','sheet') AND status='pending' AND attempts>0)`).run(clock().toISOString());
+      db.exec(`UPDATE media SET processing_status='pending'
+        WHERE processing_status='failed' AND id IN (SELECT media_id FROM jobs WHERE kind='preview' AND status='pending');
+        COMMIT`);
+      response.sendStatus(204);
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
     }
   });
 

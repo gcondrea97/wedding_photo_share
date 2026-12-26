@@ -36,3 +36,9 @@ test('Drive needs an owner and a valid encryption key', () => {
   expect(() => loadConfig({ STORAGE_PROVIDER: 'google', TOKEN_ENCRYPTION_KEY: 'short' }))
     .toThrow(/ADMIN_EMAILS.*TOKEN_ENCRYPTION_KEY/);
 });
+
+test('private storage cannot live inside public or compiled assets', () => {
+  for (const directory of ['public', 'public/uploads', 'dist/client/private']) {
+    expect(() => loadConfig({ DATA_DIRECTORY: directory })).toThrow(/DATA_DIRECTORY/);
+  }
+});
