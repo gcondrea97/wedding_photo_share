@@ -37,7 +37,7 @@ Build a mobile-first wedding website where guests scan a QR code and share memor
 | Original files | Private Google Drive |
 | Administration | Google sign-in |
 | Guest access expiration | 30 days after the wedding |
-| Design | Elegant, minimal, warm ivory and gold |
+| Design | Elegant and minimal with baby blue, gold accents and white backgrounds |
 | Hosting | Render with persistent storage |
 
 ### Guest journey
@@ -229,10 +229,11 @@ After validating the invitation, establish a secure guest session and redirect t
 |---|---|---|
 | GET | `/api/health` | Service health |
 | GET | `/api/event` | Public wedding configuration |
-| POST | `/api/submissions` | Create a submission |
+| POST | `/api/submissions` | Create a media submission or private standalone message |
 | POST, HEAD, PATCH | `/api/uploads/*` | Create and resume uploads using tus |
 | GET | `/api/submissions/:id/status` | Check the submitting guest's upload progress |
 | GET | `/api/gallery` | Paginated visible media |
+| GET | `/api/media/:id/thumbnail` | Serve an authorized thumbnail |
 | GET | `/api/media/:id/preview` | Serve an authorized preview |
 | GET | `/api/auth/google` | Start administrator login |
 | GET | `/api/auth/google/callback` | Complete Google OAuth |
@@ -270,7 +271,7 @@ Complete the tasks in numerical order.
 
 ### Phase 1 — Project foundation
 
-- [ ] **Task 01 — Initialize the project**
+- [x] **Task 01 — Initialize the project**
 
   - Create the npm project and directory structure.
   - Configure React, Vite, Express and TypeScript.
@@ -281,7 +282,7 @@ Complete the tasks in numerical order.
 
   **Done when** the frontend loads, the health endpoint returns HTTP 200, and the build, type check, lint and initial automated tests pass.
 
-- [ ] **Task 02 — Configuration and database**
+- [x] **Task 02 — Configuration and database**
 
   - Validate configuration through Zod.
   - Create SQLite initialization and migrations.
@@ -291,7 +292,7 @@ Complete the tasks in numerical order.
 
   **Done when** the database initializes on a clean installation and restarting the server preserves existing records.
 
-- [ ] **Task 03 — Guest access**
+- [x] **Task 03 — Guest access**
 
   - Generate a secure random event token.
   - Implement the invitation route and guest session.
@@ -303,16 +304,17 @@ Complete the tasks in numerical order.
 
 ### Phase 2 — Guest interface
 
-- [ ] **Task 04 — Design system and homepage**
+- [x] **Task 04 — Design system and homepage**
 
   Use these initial design tokens.
 
   | Element | Value |
   |---|---|
-  | Background | `#FAF8F3` |
-  | Primary text | `#302D29` |
-  | Gold accent | `#B39763` |
-  | Secondary background | `#F0EBE2` |
+  | Background | `#FFFFFF` |
+  | Primary text | `#21354A` |
+  | Primary action | Baby blue `#B9D9F3` |
+  | Gold accent | `#8C661F` |
+  | Secondary background | Pale blue `#E7F2FC` |
   | Heading font | Cormorant Garamond |
   | Body font | Inter |
   | Button radius | 12px |
@@ -326,7 +328,7 @@ Complete the tasks in numerical order.
 
   **Done when** the homepage works at widths of 320px, 390px, 768px and 1440px without horizontal scrolling.
 
-- [ ] **Task 05 — Upload interface**
+- [x] **Task 05 — Upload interface**
 
   - Implement multiple file selection.
   - Support the camera and photo library.
@@ -338,9 +340,11 @@ Complete the tasks in numerical order.
 
   **Done when** users can prepare a submission, remove selected files and understand validation errors in Romanian.
 
+  Actual transfer, including live progress and transfer retry, is wired up in Task 06.
+
 ### Phase 3 — Working local application
 
-- [ ] **Task 06 — Local storage and resumable uploads**
+- [x] **Task 06 — Local storage and resumable uploads**
 
   - Create a storage abstraction with a local implementation first.
   - Implement submission creation.
@@ -353,7 +357,7 @@ Complete the tasks in numerical order.
 
   **Done when** a guest can upload multiple files locally and resume an interrupted transfer without creating a duplicate.
 
-- [ ] **Task 07 — Image and video processing**
+- [x] **Task 07 — Image and video processing**
 
   - Create a persistent background job queue.
   - Validate images using actual file contents.
@@ -368,7 +372,7 @@ Complete the tasks in numerical order.
 
   **Done when** supported files generate viewable photos or playable videos, invalid files are rejected and interrupted jobs recover after restart.
 
-- [ ] **Task 08 — Live gallery**
+- [x] **Task 08 — Live gallery**
 
   - Implement paginated gallery retrieval.
   - Display 24 items per request.
@@ -380,7 +384,7 @@ Complete the tasks in numerical order.
 
   **Done when** a photo uploaded from one browser appears in another browser automatically after processing.
 
-- [ ] **Task 09 — Private guestbook**
+- [x] **Task 09 — Private guestbook**
 
   - Implement standalone message submission.
   - Associate upload messages with their files.
