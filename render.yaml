@@ -1,0 +1,45 @@
+services:
+  - type: web
+    name: wedding-photo-share
+    runtime: docker
+    branch: work
+    autoDeployTrigger: "off"
+    region: frankfurt
+    plan: standard
+    numInstances: 1
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    disk:
+      name: wedding-data
+      mountPath: /data
+      sizeGB: 20
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: STORAGE_PROVIDER
+        value: google
+      - key: DATA_DIRECTORY
+        value: /data/wedding
+      - key: WEDDING_TIMEZONE
+        value: Europe/Bucharest
+      - key: ACCESS_DAYS_AFTER_WEDDING
+        value: "30"
+      - key: APP_URL
+        sync: false
+      - key: EVENT_TOKEN
+        sync: false
+      - key: COUPLE_NAMES
+        sync: false
+      - key: WEDDING_DATE
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false
+      - key: TOKEN_ENCRYPTION_KEY
+        sync: false

@@ -524,6 +524,8 @@ Complete the tasks in numerical order.
 
 - [ ] **Task 17 — Docker and Render deployment**
 
+  See [deployment and restart checks](DEPLOYMENT.md). Keep this task open until the hosted restart and live Google authorization checks pass.
+
   - Create a multi-stage Dockerfile.
   - Include FFmpeg, FFprobe, libheif and required image-processing dependencies.
   - Configure a persistent disk mounted at `/data`.

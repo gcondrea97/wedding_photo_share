@@ -2,6 +2,8 @@
 
 See the [Wedding Photo Share implementation guide](IMPLEMENTATION_PLAN.md) for the 18 development tasks, acceptance criteria, and instructions for resuming work.
 
+See [Docker and Render deployment](DEPLOYMENT.md) for the container test, production settings, Google authorization, backup and recovery.
+
 ## Local development
 
 Use Node.js 24 and npm. Start the frontend and API from the repository root.

@@ -5,7 +5,7 @@
 - Phase 6 is underway. External acceptance checks are pending.
 - Completed 13 of 18 tasks. Milestone A is complete.
 - Tasks 11, 12 and 14 await the live checks below.
-- Deployment is pending.
+- Task 17 has a Docker image definition, Render Blueprint and [deployment guide](DEPLOYMENT.md). Hosted deployment is pending.
 
 ## Completed tasks
 
@@ -41,6 +41,8 @@ The guest homepage now shows a central invitation and up to 12 recent gallery pr
 
 ## Latest test results
 
+- Task 17 passed the local Docker check with networking disabled. A HEIC and MP4 produced gallery previews. After container replacement and restart, SQLite integrity passed and the media digest and pending job IDs matched (two archive jobs and one Sheets job). The Render Blueprint passed schema validation. Live deployment and Google refresh remain unverified.
+
 - Lint, typecheck and production build passed.
 - All 35 unit and integration tests passed, including simulated Drive consent, lost response recovery, metadata mismatches, private folder checks and cleanup.
 - All 13 Chromium tests passed, including live homepage updates, viewing media, gallery pause, and layout checks from 320 to 1440 pixels.
@@ -57,4 +59,4 @@ Live Google sign-in, Drive quota, archival and Sheets synchronization are unveri
 
 ## Next implementation step
 
-After Google consent, run `npm run verify:drive` and the Task 11 live acceptance check in README.md before checking it off in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Verify the Sheets export and physical QR sign using README.md. Task 17 is the next development step. Prepare the Docker image, Render configuration and backup and recovery instructions.
+After Google consent, run `npm run verify:drive` and the Task 11 live acceptance check in README.md before checking it off in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Verify the Sheets export and physical QR sign using README.md. For Task 17, review hosting costs and deploy the reviewed work branch with a fresh disk. Verify the live restart and Google refresh checks in [DEPLOYMENT.md](DEPLOYMENT.md) before marking it complete.
